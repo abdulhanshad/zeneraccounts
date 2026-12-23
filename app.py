@@ -1,5 +1,6 @@
-"""Zener Finance — elegant light dashboard. Sidebar nav, SVG charts, HTML tables.
-No plotly. No external libraries beyond streamlit/pandas/requests.
+"""Zener Finance — elegant light dashboard.
+Sidebar hidden by default (240px when open), no top chrome, polished tables.
+No plotly, no external libraries beyond streamlit/pandas/requests.
 """
 import re
 from datetime import datetime
@@ -11,10 +12,13 @@ import requests
 import streamlit as st
 
 st.set_page_config(
-    page_title="Zener Finance", page_icon="◈",
-    layout="wide", initial_sidebar_state="auto",
+    page_title="Zener Finance",
+    page_icon="◈",
+    layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
+COMPANY_NAME = "Zener"
 PUBLISHED_URL = (
     "https://docs.google.com/spreadsheets/d/e/"
     "2PACX-1vRQBlA2HUH-HScQYqaBTv0nZ7XRFM5D-JnCi9ZT4HEtmh0PsUPqdVK0AOIpTJR_UA"
@@ -48,25 +52,68 @@ st.markdown("""<style>
   --gold: #D4A843;
 }
 
-html, body, [class*="css"] { font-family: 'DM Sans', -apple-system, sans-serif; }
-.stApp { background: var(--bg); color: var(--text); }
-.block-container { padding: 1.5rem 2rem 3rem !important; max-width: 1440px !important; }
+/* === HIDE STREAMLIT TOP CHROME === */
+[data-testid="stHeader"],
+header[data-testid="stHeader"],
+.stApp > header {
+  display: none !important;
+  height: 0 !important;
+  visibility: hidden !important;
+}
+[data-testid="stDecoration"] { display: none !important; }
+[data-testid="stStatusWidget"] { display: none !important; }
+[data-testid="stAppViewContainer"] > section > div { top: 0 !important; }
+.main { padding-top: 0 !important; }
 
+html, body, [class*="css"] {
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.stApp { background: var(--bg); color: var(--text); }
+
+.block-container {
+  padding: 1.25rem 2rem 3rem !important;
+  max-width: 1400px !important;
+  margin-top: 0 !important;
+}
+
+/* === SIDEBAR — narrow, no top space === */
 [data-testid="stSidebar"] {
-  background: linear-gradient(180deg, #0B1F3A 0%, #16304F 65%, #0A1628 100%);
-  border-right: 1px solid rgba(255,255,255,0.06);
+  background: linear-gradient(180deg, #0B1F3A 0%, #16304F 65%, #0A1628 100%) !important;
+  border-right: 1px solid rgba(255,255,255,0.06) !important;
+  width: 240px !important;
+  min-width: 240px !important;
+  max-width: 240px !important;
+}
+[data-testid="stSidebar"] > div:first-child {
+  width: 240px !important;
+  padding-top: 0 !important;
+}
+[data-testid="stSidebarContent"],
+[data-testid="stSidebarUserContent"] {
+  padding-top: 0 !important;
+}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+  padding-top: 0 !important;
+  gap: 0.25rem !important;
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
+  padding-top: 0 !important;
+  margin-top: 0 !important;
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+  margin: 0 !important;
 }
 [data-testid="stSidebar"] * { color: #E6EDF7 !important; }
 [data-testid="stSidebar"] hr { border-color: rgba(255,255,255,0.08) !important; }
 
 [data-testid="stSidebar"] [role="radiogroup"] {
-  gap: 3px; display: flex; flex-direction: column;
+  gap: 2px; display: flex; flex-direction: column; margin-top: 4px;
 }
 [data-testid="stSidebar"] [role="radiogroup"] > label {
-  padding: 9px 14px; border-radius: 9px; cursor: pointer;
-  font-size: 13px; font-weight: 500; color: #A8BCD4 !important;
-  transition: all 0.18s ease; border: 1px solid transparent;
-  min-height: 38px; display: flex; align-items: center; margin: 0;
+  padding: 8px 12px; border-radius: 8px; cursor: pointer;
+  font-size: 12.5px; font-weight: 500; color: #A8BCD4 !important;
+  transition: all 0.15s ease; border: 1px solid transparent;
+  min-height: 34px; display: flex; align-items: center; margin: 0;
 }
 [data-testid="stSidebar"] [role="radiogroup"] input[type="radio"] { display: none !important; }
 [data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child { display: none !important; }
@@ -74,46 +121,79 @@ html, body, [class*="css"] { font-family: 'DM Sans', -apple-system, sans-serif; 
   background: rgba(255,255,255,0.06); color: #FFFFFF !important;
 }
 [data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) {
-  background: linear-gradient(100deg, rgba(196,18,58,0.25), rgba(255,255,255,0.04));
+  background: linear-gradient(100deg, rgba(196,18,58,0.28), rgba(255,255,255,0.04));
   border-color: rgba(196,18,58,0.5); color: #FFFFFF !important;
-  font-weight: 600; box-shadow: inset 3px 0 0 var(--accent-bright);
+  font-weight: 600; box-shadow: inset 2px 0 0 var(--accent-bright);
 }
 
 .stButton > button {
-  border-radius: 9px !important; background: rgba(255,255,255,0.06) !important;
+  border-radius: 8px !important; background: rgba(255,255,255,0.06) !important;
   border: 1px solid rgba(255,255,255,0.12) !important;
-  color: #E6EDF7 !important; font-weight: 500; font-size: 13px;
-  padding: 8px 14px !important; transition: all 0.2s ease;
+  color: #E6EDF7 !important; font-weight: 500; font-size: 12.5px;
+  padding: 7px 12px !important; transition: all 0.18s ease;
+  min-height: 34px !important;
 }
 [data-testid="stSidebar"] .stButton > button:hover {
-  background: var(--accent) !important; border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
   color: #FFFFFF !important;
 }
 
-.page-header { margin-bottom: 22px; }
+/* === COLLAPSE BUTTON (hamburger) === */
+[data-testid="collapsedControl"],
+[data-testid="stSidebarCollapsedControl"] {
+  position: fixed !important;
+  top: 14px !important;
+  left: 14px !important;
+  z-index: 100 !important;
+}
+[data-testid="collapsedControl"] button,
+[data-testid="stSidebarCollapsedControl"] button {
+  background: white !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 2px 8px rgba(15,23,42,0.1) !important;
+  padding: 8px !important;
+  width: 38px !important;
+  height: 38px !important;
+  color: var(--navy) !important;
+}
+[data-testid="collapsedControl"] button:hover,
+[data-testid="stSidebarCollapsedControl"] button:hover {
+  background: var(--navy) !important;
+  color: white !important;
+}
+
+/* === PAGE HEADER === */
+.page-header {
+  margin-bottom: 18px;
+  padding-left: 48px;
+}
 .eyebrow {
-  font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--accent-bright);
-  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px;
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px;
 }
 .eyebrow::before {
-  content: ""; width: 16px; height: 1px; background: var(--accent-bright);
+  content: ""; width: 14px; height: 1px; background: var(--accent-bright);
 }
 h1.page-title {
   margin: 0; font-family: 'Manrope', sans-serif;
-  font-size: 28px; font-weight: 800; letter-spacing: -0.03em; color: var(--navy);
+  font-size: 26px; font-weight: 800; letter-spacing: -0.03em; color: var(--navy);
+  line-height: 1.15;
 }
-.page-subtitle { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+.page-subtitle { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 
+/* === KPI GRID === */
 .kpi-grid {
   display: grid; grid-template-columns: repeat(4, 1fr);
-  gap: 14px; margin: 0 0 22px;
+  gap: 12px; margin: 0 0 20px;
 }
 .kpi {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 14px; padding: 18px 20px;
+  border-radius: 14px; padding: 16px 18px;
   box-shadow: 0 1px 3px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.03);
-  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   position: relative; overflow: hidden;
 }
 .kpi:hover {
@@ -122,21 +202,21 @@ h1.page-title {
   border-color: var(--border-2);
 }
 .kpi::before {
-  content: ""; position: absolute; left: 0; top: 14px; bottom: 14px;
+  content: ""; position: absolute; left: 0; top: 12px; bottom: 12px;
   width: 3px; border-radius: 0 3px 3px 0; background: var(--navy);
 }
 .kpi.profit::before { background: var(--success); }
 .kpi.loss::before { background: var(--danger); }
 .kpi.accent::before { background: var(--gold); }
 
-.kpi-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.kpi-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .kpi-label {
-  font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--muted);
 }
 .kpi-icon {
-  width: 26px; height: 26px; border-radius: 7px;
-  display: grid; place-items: center; font-size: 12px;
+  width: 24px; height: 24px; border-radius: 6px;
+  display: grid; place-items: center; font-size: 11px;
   background: var(--surface-2); color: var(--muted);
 }
 .kpi.profit .kpi-icon { background: var(--success-bg); color: var(--success); }
@@ -144,141 +224,198 @@ h1.page-title {
 .kpi.accent .kpi-icon { background: var(--warn-bg); color: var(--warn); }
 
 .kpi-value {
-  font-family: 'Manrope', sans-serif; font-size: 24px; font-weight: 800;
+  font-family: 'Manrope', sans-serif; font-size: 22px; font-weight: 800;
   letter-spacing: -0.03em; line-height: 1.1; color: var(--navy);
   font-variant-numeric: tabular-nums;
 }
 .kpi-value .cur {
-  font-size: 11px; font-weight: 700; color: var(--muted);
-  letter-spacing: 0.05em; margin-right: 4px;
+  font-size: 10px; font-weight: 700; color: var(--muted);
+  letter-spacing: 0.05em; margin-right: 3px;
 }
 .kpi.profit .kpi-value { color: var(--success); }
 .kpi.loss .kpi-value { color: var(--danger); }
 .kpi-hint {
-  font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 8px;
+  font-size: 11.5px; font-weight: 600; color: var(--muted); margin-top: 6px;
   display: inline-flex; align-items: center; gap: 4px;
 }
 .kpi-hint.profit { color: var(--success); }
 .kpi-hint.loss { color: var(--danger); }
 
+/* === CARDS === */
 .card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 14px; padding: 20px; margin-bottom: 16px;
+  border-radius: 14px; padding: 18px 20px; margin-bottom: 16px;
   box-shadow: 0 1px 3px rgba(15,23,42,0.04);
 }
 .card-title {
-  margin: 0 0 4px; font-family: 'Manrope', sans-serif;
-  font-size: 15px; font-weight: 700; color: var(--navy);
+  margin: 0 0 3px; font-family: 'Manrope', sans-serif;
+  font-size: 14.5px; font-weight: 700; color: var(--navy);
   letter-spacing: -0.02em;
 }
-.card-sub { margin: 0 0 16px; font-size: 12.5px; color: var(--muted); }
+.card-sub { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
 
+/* === TABLES === */
 .table-wrap {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 14px; overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15,23,42,0.04), 0 6px 20px rgba(15,23,42,0.05);
   max-height: 620px;
-  box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+  overflow-y: auto;
+  margin-bottom: 14px;
 }
-.z-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.z-table thead { background: var(--surface-2); }
-.z-table th {
-  position: sticky; top: 0; z-index: 2; background: var(--surface-2);
-  padding: 12px 14px; text-align: left;
-  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--muted);
+.z-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.z-table thead th {
+  background: linear-gradient(180deg, #FAFBFD, #F1F5F9);
+  padding: 14px 18px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #64748B;
   border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 2;
   white-space: nowrap;
+  text-align: left;
+  font-family: 'DM Sans', sans-serif;
 }
+.z-table thead th.right { text-align: right; }
+.z-table thead th:first-child { padding-left: 22px; }
+.z-table thead th:last-child { padding-right: 22px; }
+
+.z-table tbody tr {
+  border-bottom: 1px solid #EEF2F7;
+  transition: background 0.12s ease;
+}
+.z-table tbody tr:last-child { border-bottom: none; }
+.z-table tbody tr:nth-child(even) { background: #FCFDFF; }
+.z-table tbody tr:hover { background: #F3F7FD !important; }
+
 .z-table td {
-  padding: 11px 14px; border-bottom: 1px solid var(--border);
-  color: var(--text); vertical-align: middle;
+  padding: 14px 18px;
+  color: #1E293B;
+  vertical-align: middle;
+  font-size: 13px;
+  line-height: 1.45;
 }
-.z-table tbody tr:last-child td { border-bottom: none; }
-.z-table tbody tr { transition: background 0.12s ease; }
-.z-table tbody tr:hover { background: var(--surface-2); }
-.z-table th.right, .z-table td.right { text-align: right; }
+.z-table td:first-child { padding-left: 22px; }
+.z-table td:last-child { padding-right: 22px; }
+.z-table td.right { text-align: right; }
+
 .z-table td.money {
-  font-variant-numeric: tabular-nums; font-weight: 600;
+  font-family: 'Manrope', sans-serif;
   font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+  color: var(--navy);
 }
 .z-table td.money.income { color: var(--success); }
 .z-table td.money.expense { color: var(--danger); }
+
 .z-table tr.row-income { box-shadow: inset 3px 0 0 var(--success); }
 .z-table tr.row-expense { box-shadow: inset 3px 0 0 var(--danger); }
 
+/* === BADGES === */
 .badge {
-  display: inline-block; padding: 2px 9px; border-radius: 999px;
-  font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  display: inline-block; padding: 3px 10px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
   background: var(--surface-2); color: var(--muted);
   border: 1px solid var(--border);
+  white-space: nowrap;
 }
 .badge-success { background: var(--success-bg); color: var(--success); border-color: transparent; }
 .badge-danger { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
 .badge-warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
 
+/* === EMPTY / INFO === */
 .empty-state {
-  padding: 48px 20px; text-align: center; color: var(--muted);
+  padding: 44px 20px; text-align: center; color: var(--muted);
   font-size: 13px; background: var(--surface);
   border: 1px dashed var(--border); border-radius: 14px;
 }
 .info-card {
   background: var(--surface); border: 1px solid var(--border);
   border-left: 3px solid var(--accent-bright);
-  border-radius: 10px; padding: 12px 16px; margin: 12px 0;
-  font-size: 13px; color: var(--text-2);
+  border-radius: 10px; padding: 11px 15px; margin: 10px 0;
+  font-size: 12.5px; color: var(--text-2);
 }
 
+/* === CHART LEGEND === */
 .chart-legend {
-  display: flex; gap: 18px; margin-top: 12px;
+  display: flex; gap: 18px; margin-top: 10px;
   font-size: 12px; color: var(--muted);
 }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
+/* === SIDEBAR BRAND === */
 .sidebar-brand {
-  display: flex; align-items: center; gap: 10px; padding: 6px 0 16px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 12px 14px 12px;
+  margin: 0 -12px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  margin-bottom: 10px;
 }
 .brand-mark {
-  width: 34px; height: 34px; border-radius: 9px;
+  width: 32px; height: 32px; border-radius: 8px;
   background: linear-gradient(135deg, #E11D48, #0B1F3A);
   display: grid; place-items: center;
-  font-weight: 800; color: white; font-size: 14px;
-  box-shadow: 0 0 20px rgba(196,18,58,0.4);
+  font-weight: 800; color: white; font-size: 13px;
+  box-shadow: 0 0 16px rgba(196,18,58,0.35);
   flex-shrink: 0;
 }
 .brand-text { line-height: 1.15; }
-.brand-title { font-size: 15px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.02em; }
+.brand-title { font-size: 14px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.02em; }
 .brand-sub {
-  font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.12em;
   text-transform: uppercase; color: #7B92B5; margin-top: 2px;
 }
 
 .sidebar-footer {
-  font-size: 11px; color: #7B92B5; padding: 12px 0 0;
-  border-top: 1px solid rgba(255,255,255,0.08); margin-top: 12px;
+  font-size: 10.5px; color: #7B92B5; padding: 10px 2px 4px;
+  border-top: 1px solid rgba(255,255,255,0.08); margin-top: 10px;
+  line-height: 1.6;
 }
 .footer-dot {
-  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-  background: #34D399; box-shadow: 0 0 8px #34D399; margin-right: 6px;
+  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: #34D399; box-shadow: 0 0 6px #34D399; margin-right: 6px;
+  vertical-align: middle;
 }
 
+/* === RESPONSIVE === */
 @media (max-width: 1100px) {
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .block-container { padding: 1rem 1.5rem 2.5rem !important; }
 }
 @media (max-width: 720px) {
-  .block-container { padding: 0.9rem 0.8rem 2rem !important; }
-  h1.page-title { font-size: 22px; }
-  .kpi-grid { gap: 10px; }
-  .kpi { padding: 14px 16px; }
-  .kpi-value { font-size: 18px; }
-  .kpi-label { font-size: 10px; }
+  .block-container { padding: 0.75rem 0.75rem 2rem !important; }
+  h1.page-title { font-size: 20px; }
+  .page-header { padding-left: 44px; margin-bottom: 14px; }
+  .kpi-grid { gap: 8px; margin-bottom: 16px; }
+  .kpi { padding: 12px 14px; }
+  .kpi-value { font-size: 17px; }
+  .kpi-label { font-size: 9.5px; }
   .card { padding: 14px; border-radius: 12px; }
   .z-table { font-size: 12px; }
-  .z-table th { padding: 9px 10px; font-size: 9.5px; }
-  .z-table td { padding: 9px 10px; }
+  .z-table th { padding: 11px 12px; font-size: 9px; }
+  .z-table td { padding: 11px 12px; }
+  .z-table thead th:first-child, .z-table td:first-child { padding-left: 14px; }
+  .z-table thead th:last-child, .z-table td:last-child { padding-right: 14px; }
 }
 @media (max-width: 420px) {
   .kpi-grid { grid-template-columns: 1fr; }
+  .z-table { font-size: 11px; }
+  .z-table th { padding: 9px 10px; }
+  .z-table td { padding: 10px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -286,7 +423,6 @@ h1.page-title {
 </style>""", unsafe_allow_html=True)
 
 
-# ═══════════════ DATA LOADING ═══════════════
 @st.cache_data(ttl=CACHE_TTL, show_spinner=False)
 def discover_gids():
     candidates = [
@@ -370,7 +506,6 @@ if "tables" not in st.session_state:
 tables = st.session_state.tables
 
 
-# ═══════════════ HELPERS ═══════════════
 def esc(v):
     if v is None or (isinstance(v, float) and pd.isna(v)):
         return ""
@@ -443,7 +578,6 @@ def find_header(df):
     return data.dropna(how="all").reset_index(drop=True)
 
 
-# ═══════════════ HTML BUILDERS ═══════════════
 def kpi(label, value, hint=None, icon="", kind="", currency="BHD"):
     if isinstance(value, (int, float)):
         val_str = f'<span class="cur">{currency}</span>{float(value):,.2f}'
@@ -546,9 +680,7 @@ def svg_chart(months, income, expenses):
     pw, ph = w - pl - pr, h - pt - pb
     all_vals = list(income) + list(expenses) + [1]
     max_val = max(all_vals)
-    nice_max = max_val * 1.15
-    if nice_max == 0:
-        nice_max = 1
+    nice_max = max_val * 1.15 if max_val > 0 else 1
 
     def y_of(v):
         return pt + ph - (v / nice_max) * ph
@@ -626,12 +758,12 @@ def page_header(eyebrow, title, subtitle=None):
 # ═══════════════ SIDEBAR ═══════════════
 with st.sidebar:
     st.markdown(
-        '<div class="sidebar-brand">'
-        '<div class="brand-mark">◈</div>'
-        '<div class="brand-text">'
-        '<div class="brand-title">Zener Finance</div>'
-        '<div class="brand-sub">Partner Admin</div>'
-        '</div></div>',
+        f'<div class="sidebar-brand">'
+        f'<div class="brand-mark">◈</div>'
+        f'<div class="brand-text">'
+        f'<div class="brand-title">{COMPANY_NAME} Finance</div>'
+        f'<div class="brand-sub">Partner Admin</div>'
+        f'</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -640,7 +772,7 @@ with st.sidebar:
     choice = st.radio("Navigation", NAV_LABELS, label_visibility="collapsed")
     page = PAGES[NAV_LABELS.index(choice)]
 
-    st.markdown('<div style="height:12px;"></div>', unsafe_allow_html=True)
+    st.markdown('<div style="height:8px;"></div>', unsafe_allow_html=True)
 
     if st.button("↻  Refresh live data", use_container_width=True):
         discover_gids.clear()
@@ -652,14 +784,14 @@ with st.sidebar:
     st.markdown(
         f'<div class="sidebar-footer">'
         f'<div><span class="footer-dot"></span>{len(tables)} tabs connected</div>'
-        f'<div style="margin-top:4px;">Updated {st.session_state.refreshed}</div>'
-        f'<div style="margin-top:6px; color:#5A6E8E;">BHD · Bahrain Dinar</div>'
+        f'<div style="margin-top:3px;">Updated {st.session_state.refreshed}</div>'
+        f'<div style="margin-top:4px; color:#5A6E8E;">BHD · Bahrain Dinar</div>'
         f'</div>',
         unsafe_allow_html=True,
     )
 
 
-# ═══════════════ PAGE: OVERVIEW ═══════════════
+# ═══════════════ OVERVIEW ═══════════════
 if page == "Overview":
     tx = tables.get("Transactions", pd.DataFrame())
     ledger = tables.get("Partner Ledger", pd.DataFrame())
@@ -706,8 +838,8 @@ if page == "Overview":
             capital = float(aa[tt.eq("capital contribution")].sum())
 
     page_header(
-        f"Group Finance · {datetime.now().strftime('%B %Y')}",
-        "Dashboard",
+        f"{COMPANY_NAME} · {datetime.now().strftime('%B %Y')}",
+        f"{COMPANY_NAME} Dashboard",
         "Business performance, cash movement and partner position at a glance.",
     )
 
@@ -723,7 +855,6 @@ if page == "Overview":
     ]
     st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
-    # Chart
     if not tx.empty and tcol and acol:
         chart = tx.copy()
         chart["_a"] = numeric(chart[acol])
@@ -752,7 +883,6 @@ if page == "Overview":
                     unsafe_allow_html=True,
                 )
 
-    # Partner positions
     if not ledger.empty:
         pcol = find_col(ledger, ["partner"])
         lt = find_col(ledger, ["type"])
@@ -775,14 +905,13 @@ if page == "Overview":
                 })
             if rows:
                 pdf = pd.DataFrame(rows)
-                tbl = build_table(pdf)
                 st.markdown(
                     f'<div class="card"><h3 class="card-title">Partner Positions</h3>'
-                    f'<p class="card-sub">Equal 1/3 split · capital and equity</p>{tbl}</div>',
+                    f'<p class="card-sub">Equal 1/3 split · capital and equity</p>'
+                    f'{build_table(pdf)}</div>',
                     unsafe_allow_html=True,
                 )
 
-    # Recent transactions
     if not tx.empty:
         recent = tx.tail(8).iloc[::-1]
         st.markdown(
@@ -802,7 +931,7 @@ if page == "Overview":
         )
 
 
-# ═══════════════ PAGE: INDIVIDUAL TABS ═══════════════
+# ═══════════════ INDIVIDUAL TABS ═══════════════
 else:
     df = tables.get(page, pd.DataFrame())
     icon = TAB_ICONS.get(page, "◈")
@@ -832,7 +961,6 @@ else:
     page_header(f"{icon} {page}", page,
                 f"{subtitles.get(page, '')} · {len(df):,} rows")
 
-    # Per-tab KPI tiles
     if page == "Transactions" and not df.empty:
         tcol = find_col(df, ["type"])
         acol = find_col(df, ["amount"])
@@ -973,7 +1101,6 @@ else:
             unsafe_allow_html=True,
         )
 
-    # Table
     if df.empty:
         st.markdown('<div class="empty-state">No data in this tab.</div>', unsafe_allow_html=True)
     else:
