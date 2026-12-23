@@ -1,25 +1,20 @@
-"""Zener Finance — elegant single-file dashboard.
-Top-bar navigation, light/dark theme, animated tiles, beautiful tables.
+"""Zener Finance — elegant light dashboard. Sidebar nav, SVG charts, HTML tables.
+No plotly. No external libraries beyond streamlit/pandas/requests.
 """
-
 import re
 from datetime import datetime
 from io import StringIO
 from urllib.parse import urlencode
 
 import pandas as pd
-import plotly.graph_objects as go
 import requests
 import streamlit as st
 
 st.set_page_config(
-    page_title="Zener Finance",
-    page_icon="◈",
-    layout="wide",
-    initial_sidebar_state="collapsed",
+    page_title="Zener Finance", page_icon="◈",
+    layout="wide", initial_sidebar_state="auto",
 )
 
-# ═══════════════ CONFIG ═══════════════
 PUBLISHED_URL = (
     "https://docs.google.com/spreadsheets/d/e/"
     "2PACX-1vRQBlA2HUH-HScQYqaBTv0nZ7XRFM5D-JnCi9ZT4HEtmh0PsUPqdVK0AOIpTJR_UA"
@@ -38,300 +33,256 @@ TAB_ICONS = {
 }
 CACHE_TTL = 300
 
-# ═══════════════ THEMES ═══════════════
-DARK = {
-    "--canvas": "#060D1F", "--surface": "#0B1730", "--surface-2": "#122142",
-    "--surface-3": "#1A2C54", "--ink": "#E4ECF7", "--muted": "#7B92B5",
-    "--dim": "#4A5E7F", "--border": "#1A2B4D",
-    "--primary": "#C4123A", "--primary-bright": "#F43F5E",
-    "--primary-soft": "#2A0E1A", "--primary-ink": "#FFFFFF",
-    "--success": "#34D399", "--success-soft": "#0A2E22",
-    "--danger": "#F87171", "--danger-soft": "#2E1414",
-    "--warn": "#FBBF24", "--warn-soft": "#2E2510",
-    "--glow": "0 0 24px rgba(244,63,94,.35)",
-}
-LIGHT = {
-    "--canvas": "#F4F6FB", "--surface": "#FFFFFF", "--surface-2": "#EEF1F8",
-    "--surface-3": "#E4E9F4", "--ink": "#0C1220", "--muted": "#5A6480",
-    "--dim": "#8A94AA", "--border": "#DCE3EF",
-    "--primary": "#B3122F", "--primary-bright": "#E11D48",
-    "--primary-soft": "#FEE2E2", "--primary-ink": "#FFFFFF",
-    "--success": "#059669", "--success-soft": "#DCFCE7",
-    "--danger": "#DC2626", "--danger-soft": "#FEE2E2",
-    "--warn": "#D97706", "--warn-soft": "#FEF3C7",
-    "--glow": "0 0 24px rgba(225,29,72,.25)",
-}
-
-if "theme" not in st.session_state:
-    st.session_state.theme = "dark"
-
-theme = st.session_state.theme
-t = DARK if theme == "dark" else LIGHT
-css_vars = "\n".join(f"  {k}: {v};" for k, v in t.items())
-
-# ═══════════════ CSS ═══════════════
-st.markdown(f"""<style>
+st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 
-:root {{
-{css_vars}
-}}
+:root {
+  --bg: #F4F6FB; --surface: #FFFFFF; --surface-2: #F8FAFC;
+  --border: #E2E8F0; --border-2: #CBD5E1;
+  --text: #0B1F3A; --text-2: #334155; --muted: #64748B;
+  --navy: #0B1F3A; --navy-2: #16304F;
+  --accent: #C4123A; --accent-bright: #E11D48;
+  --success: #059669; --success-bg: #DCFCE7;
+  --danger: #DC2626; --danger-bg: #FEE2E2;
+  --warn: #D97706; --warn-bg: #FEF3C7;
+  --gold: #D4A843;
+}
 
-html, body, [class*="css"] {{
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-}}
-.stApp {{ background: var(--canvas); color: var(--ink); }}
+html, body, [class*="css"] { font-family: 'DM Sans', -apple-system, sans-serif; }
+.stApp { background: var(--bg); color: var(--text); }
+.block-container { padding: 1.5rem 2rem 3rem !important; max-width: 1440px !important; }
 
-/* Hide sidebar */
-[data-testid="stSidebar"],
-[data-testid="collapsedControl"] {{ display: none !important; }}
+[data-testid="stSidebar"] {
+  background: linear-gradient(180deg, #0B1F3A 0%, #16304F 65%, #0A1628 100%);
+  border-right: 1px solid rgba(255,255,255,0.06);
+}
+[data-testid="stSidebar"] * { color: #E6EDF7 !important; }
+[data-testid="stSidebar"] hr { border-color: rgba(255,255,255,0.08) !important; }
 
-/* Container */
-.block-container {{
-  padding: 0 !important;
-  max-width: 100% !important;
-}}
+[data-testid="stSidebar"] [role="radiogroup"] {
+  gap: 3px; display: flex; flex-direction: column;
+}
+[data-testid="stSidebar"] [role="radiogroup"] > label {
+  padding: 9px 14px; border-radius: 9px; cursor: pointer;
+  font-size: 13px; font-weight: 500; color: #A8BCD4 !important;
+  transition: all 0.18s ease; border: 1px solid transparent;
+  min-height: 38px; display: flex; align-items: center; margin: 0;
+}
+[data-testid="stSidebar"] [role="radiogroup"] input[type="radio"] { display: none !important; }
+[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child { display: none !important; }
+[data-testid="stSidebar"] [role="radiogroup"] > label:hover {
+  background: rgba(255,255,255,0.06); color: #FFFFFF !important;
+}
+[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) {
+  background: linear-gradient(100deg, rgba(196,18,58,0.25), rgba(255,255,255,0.04));
+  border-color: rgba(196,18,58,0.5); color: #FFFFFF !important;
+  font-weight: 600; box-shadow: inset 3px 0 0 var(--accent-bright);
+}
 
-/* Top bar wrapper */
-.topbar {{
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 14px 28px 12px;
-  background: color-mix(in srgb, var(--canvas) 85%, transparent);
-  backdrop-filter: blur(16px) saturate(140%);
-  border-bottom: 1px solid var(--border);
-  position: sticky; top: 0; z-index: 100;
-}}
-.brand {{
-  display: flex; align-items: center; gap: 10px;
-  font-weight: 700; font-size: 16px; letter-spacing: -.3px;
-}}
-.brand-mark {{
-  display: inline-grid; place-items: center;
-  width: 32px; height: 32px; border-radius: 9px;
-  background: linear-gradient(135deg, var(--primary-bright), var(--primary));
-  color: var(--primary-ink); font-weight: 800; font-size: 14px;
-  box-shadow: var(--glow);
-}}
-.live-pill {{
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 6px 11px; border-radius: 999px;
-  background: var(--surface); border: 1px solid var(--border);
-  font-size: 12px; color: var(--muted);
-}}
-.live-dot {{
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--success); box-shadow: 0 0 8px var(--success);
-  animation: pulse 2s infinite; display: inline-block;
-}}
-@keyframes pulse {{
-  0%, 100% {{ opacity: 1; box-shadow: 0 0 0 0 var(--success); }}
-  50% {{ opacity: .6; box-shadow: 0 0 0 4px transparent; }}
-}}
+.stButton > button {
+  border-radius: 9px !important; background: rgba(255,255,255,0.06) !important;
+  border: 1px solid rgba(255,255,255,0.12) !important;
+  color: #E6EDF7 !important; font-weight: 500; font-size: 13px;
+  padding: 8px 14px !important; transition: all 0.2s ease;
+}
+[data-testid="stSidebar"] .stButton > button:hover {
+  background: var(--accent) !important; border-color: var(--accent) !important;
+  color: #FFFFFF !important;
+}
 
-/* Nav pills */
-[data-testid="stRadio"] > div[role="radiogroup"] {{
-  display: flex; flex-direction: row; flex-wrap: nowrap;
-  gap: 4px; padding: 6px;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; overflow-x: auto;
-}}
-[data-testid="stRadio"] > div[role="radiogroup"] > label {{
-  padding: 8px 14px; border-radius: 8px; cursor: pointer;
-  font-size: 13px; font-weight: 500; color: var(--muted);
-  white-space: nowrap; transition: all .2s ease; margin: 0;
-}}
-[data-testid="stRadio"] > div[role="radiogroup"] > label > div:first-child {{
-  display: none;
-}}
-[data-testid="stRadio"] > div[role="radiogroup"] > label:hover {{
-  background: var(--surface-2); color: var(--ink);
-}}
-[data-testid="stRadio"] > div[role="radiogroup"] > label:has(input:checked) {{
-  background: linear-gradient(135deg, var(--primary-bright), var(--primary));
-  color: white; box-shadow: var(--glow);
-}}
+.page-header { margin-bottom: 22px; }
+.eyebrow {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--accent-bright);
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px;
+}
+.eyebrow::before {
+  content: ""; width: 16px; height: 1px; background: var(--accent-bright);
+}
+h1.page-title {
+  margin: 0; font-family: 'Manrope', sans-serif;
+  font-size: 28px; font-weight: 800; letter-spacing: -0.03em; color: var(--navy);
+}
+.page-subtitle { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
 
-/* Buttons */
-.stButton > button {{
-  border-radius: 10px !important;
-  background: var(--surface) !important;
-  border: 1px solid var(--border) !important;
-  color: var(--ink) !important;
-  font-weight: 500; font-size: 13px; padding: 8px 14px;
-  transition: all .2s ease; min-height: 36px;
-}}
-.stButton > button:hover {{
-  border-color: var(--primary-bright) !important;
-  color: var(--primary-bright) !important;
-  transform: translateY(-1px);
-}}
-
-/* Page content */
-.page-header {{
-  padding: 24px 28px 6px;
-  max-width: 1320px; margin: 0 auto;
-}}
-.eyebrow {{
-  font-size: 11px; font-weight: 600; letter-spacing: .14em;
-  text-transform: uppercase; color: var(--primary-bright);
-  margin-bottom: 6px; display: inline-flex; align-items: center; gap: 6px;
-}}
-.eyebrow::before {{
-  content: ""; width: 16px; height: 1px; background: var(--primary-bright);
-}}
-h1.page-title {{
-  margin: 0; font-size: 28px; font-weight: 700;
-  letter-spacing: -.6px; font-family: 'Manrope', sans-serif;
-  color: var(--ink);
-}}
-.sub {{ margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }}
-
-.content {{
-  padding: 0 28px 60px;
-  max-width: 1320px; margin: 0 auto;
-}}
-
-/* KPI grid */
-.kpi-row {{
+.kpi-grid {
   display: grid; grid-template-columns: repeat(4, 1fr);
-  gap: 14px; margin: 22px 0 18px;
-}}
-.kpi {{
+  gap: 14px; margin: 0 0 22px;
+}
+.kpi {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 16px; padding: 18px;
-  box-shadow: 0 1px 2px rgba(2,8,24,.4);
-  transition: all .25s cubic-bezier(.2,.8,.2,1);
-  animation: fadeUp .5s ease both;
+  border-radius: 14px; padding: 18px 20px;
+  box-shadow: 0 1px 3px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.03);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
   position: relative; overflow: hidden;
-}}
-.kpi:hover {{
-  transform: translateY(-3px);
-  box-shadow: 0 16px 48px rgba(2,8,24,.5);
-  border-color: color-mix(in srgb, var(--primary-bright) 35%, var(--border));
-}}
-.kpi .head {{
-  display: flex; justify-content: space-between;
-  align-items: center; margin-bottom: 12px;
-}}
-.kpi .label {{
-  font-size: 11px; font-weight: 600;
-  letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
-}}
-.kpi .ic {{
-  width: 28px; height: 28px; border-radius: 8px;
-  display: grid; place-items: center; font-size: 13px;
+}
+.kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(15,23,42,0.08), 0 10px 28px rgba(15,23,42,0.06);
+  border-color: var(--border-2);
+}
+.kpi::before {
+  content: ""; position: absolute; left: 0; top: 14px; bottom: 14px;
+  width: 3px; border-radius: 0 3px 3px 0; background: var(--navy);
+}
+.kpi.profit::before { background: var(--success); }
+.kpi.loss::before { background: var(--danger); }
+.kpi.accent::before { background: var(--gold); }
+
+.kpi-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.kpi-label {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted);
+}
+.kpi-icon {
+  width: 26px; height: 26px; border-radius: 7px;
+  display: grid; place-items: center; font-size: 12px;
   background: var(--surface-2); color: var(--muted);
-}}
-.kpi .value {{
-  font-size: 26px; font-weight: 700; letter-spacing: -.7px;
-  line-height: 1.1; font-variant-numeric: tabular-nums;
-  display: flex; align-items: baseline; gap: 5px; color: var(--ink);
-}}
-.kpi .value .cur {{
-  font-size: 12px; font-weight: 600; color: var(--muted);
-  letter-spacing: .04em;
-}}
-.kpi .hint {{ font-size: 12px; color: var(--muted); margin-top: 8px; }}
-.kpi .hint.profit {{ color: var(--success); }}
-.kpi .hint.loss {{ color: var(--danger); }}
+}
+.kpi.profit .kpi-icon { background: var(--success-bg); color: var(--success); }
+.kpi.loss .kpi-icon { background: var(--danger-bg); color: var(--danger); }
+.kpi.accent .kpi-icon { background: var(--warn-bg); color: var(--warn); }
 
-.kpi.primary {{
-  background: radial-gradient(ellipse at top right, rgba(244,63,94,.4), transparent 65%),
-              linear-gradient(135deg, #0A1528 0%, #2A0E1A 100%);
-  border-color: rgba(244,63,94,.55); box-shadow: var(--glow);
-}}
-.kpi.primary .label {{ color: rgba(244,63,94,.85); }}
-.kpi.primary .value {{ color: #fff; }}
-.kpi.primary .value .cur {{ color: rgba(244,63,94,.8); }}
-.kpi.primary .ic {{ background: rgba(244,63,94,.25); color: var(--primary-bright); }}
-.kpi.primary .hint {{ color: rgba(228,236,247,.7); }}
+.kpi-value {
+  font-family: 'Manrope', sans-serif; font-size: 24px; font-weight: 800;
+  letter-spacing: -0.03em; line-height: 1.1; color: var(--navy);
+  font-variant-numeric: tabular-nums;
+}
+.kpi-value .cur {
+  font-size: 11px; font-weight: 700; color: var(--muted);
+  letter-spacing: 0.05em; margin-right: 4px;
+}
+.kpi.profit .kpi-value { color: var(--success); }
+.kpi.loss .kpi-value { color: var(--danger); }
+.kpi-hint {
+  font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 8px;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.kpi-hint.profit { color: var(--success); }
+.kpi-hint.loss { color: var(--danger); }
 
-.kpi.profit .value {{ color: var(--success); }}
-.kpi.profit .ic {{ background: var(--success-soft); color: var(--success); }}
-.kpi.loss .value {{ color: var(--danger); }}
-.kpi.loss .ic {{ background: var(--danger-soft); color: var(--danger); }}
-.kpi.warn .value {{ color: var(--warn); }}
-.kpi.warn .ic {{ background: var(--warn-soft); color: var(--warn); }}
-
-/* Data table */
-.data-table-wrapper {{
+.card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 16px; overflow: hidden;
-  box-shadow: 0 4px 16px rgba(2,8,24,.4);
-  max-height: 560px; overflow-y: auto;
-}}
-.data-table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
-.data-table thead {{ position: sticky; top: 0; z-index: 2; background: var(--surface-2); }}
-.data-table th {{
+  border-radius: 14px; padding: 20px; margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+}
+.card-title {
+  margin: 0 0 4px; font-family: 'Manrope', sans-serif;
+  font-size: 15px; font-weight: 700; color: var(--navy);
+  letter-spacing: -0.02em;
+}
+.card-sub { margin: 0 0 16px; font-size: 12.5px; color: var(--muted); }
+
+.table-wrap {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; overflow: auto;
+  max-height: 620px;
+  box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+}
+.z-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.z-table thead { background: var(--surface-2); }
+.z-table th {
+  position: sticky; top: 0; z-index: 2; background: var(--surface-2);
   padding: 12px 14px; text-align: left;
-  font-size: 11px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .08em; color: var(--muted);
-  border-bottom: 1px solid var(--border); white-space: nowrap;
-}}
-.data-table td {{
-  padding: 11px 14px; border-bottom: 1px solid var(--border); color: var(--ink);
-}}
-.data-table tr:last-child td {{ border-bottom: none; }}
-.data-table tbody tr {{ transition: background .15s ease; }}
-.data-table tbody tr:hover {{ background: var(--surface-2); }}
-.data-table th.right, .data-table td.right {{ text-align: right; }}
-.data-table td.money {{ font-variant-numeric: tabular-nums; font-weight: 600; }}
-.data-table td.money.income {{ color: var(--success); }}
-.data-table td.money.expense {{ color: var(--danger); }}
-.data-table tr.income-row {{ background: linear-gradient(90deg, rgba(52,211,153,0.06), transparent 30%); }}
-.data-table tr.expense-row {{ background: linear-gradient(90deg, rgba(248,113,113,0.06), transparent 30%); }}
-.table-footer {{
-  padding: 10px 14px; background: var(--surface-2);
-  font-size: 11.5px; color: var(--muted); text-align: center;
-  border-top: 1px solid var(--border);
-}}
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.z-table td {
+  padding: 11px 14px; border-bottom: 1px solid var(--border);
+  color: var(--text); vertical-align: middle;
+}
+.z-table tbody tr:last-child td { border-bottom: none; }
+.z-table tbody tr { transition: background 0.12s ease; }
+.z-table tbody tr:hover { background: var(--surface-2); }
+.z-table th.right, .z-table td.right { text-align: right; }
+.z-table td.money {
+  font-variant-numeric: tabular-nums; font-weight: 600;
+  font-feature-settings: "tnum";
+}
+.z-table td.money.income { color: var(--success); }
+.z-table td.money.expense { color: var(--danger); }
+.z-table tr.row-income { box-shadow: inset 3px 0 0 var(--success); }
+.z-table tr.row-expense { box-shadow: inset 3px 0 0 var(--danger); }
 
-/* Chart card */
-.card {{
+.badge {
+  display: inline-block; padding: 2px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  background: var(--surface-2); color: var(--muted);
+  border: 1px solid var(--border);
+}
+.badge-success { background: var(--success-bg); color: var(--success); border-color: transparent; }
+.badge-danger { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
+.badge-warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+
+.empty-state {
+  padding: 48px 20px; text-align: center; color: var(--muted);
+  font-size: 13px; background: var(--surface);
+  border: 1px dashed var(--border); border-radius: 14px;
+}
+.info-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 16px; padding: 20px; margin-bottom: 16px;
-  box-shadow: 0 4px 16px rgba(2,8,24,.4);
-}}
-.card h3 {{
-  margin: 0 0 4px; font-size: 15px; font-weight: 650; color: var(--ink);
-}}
-.card .sub {{ margin-bottom: 16px; font-size: 12.5px; color: var(--muted); }}
+  border-left: 3px solid var(--accent-bright);
+  border-radius: 10px; padding: 12px 16px; margin: 12px 0;
+  font-size: 13px; color: var(--text-2);
+}
 
-/* Info card */
-.info-card {{
-  background: var(--surface); border: 1px solid var(--border);
-  border-left: 4px solid var(--primary-bright);
-  border-radius: 12px; padding: 14px 18px;
-  margin: 12px 0; font-size: 13px; color: var(--muted);
-}}
+.chart-legend {
+  display: flex; gap: 18px; margin-top: 12px;
+  font-size: 12px; color: var(--muted);
+}
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
-.empty {{ padding: 40px; text-align: center; color: var(--muted); font-size: 13px; }}
+.sidebar-brand {
+  display: flex; align-items: center; gap: 10px; padding: 6px 0 16px;
+}
+.brand-mark {
+  width: 34px; height: 34px; border-radius: 9px;
+  background: linear-gradient(135deg, #E11D48, #0B1F3A);
+  display: grid; place-items: center;
+  font-weight: 800; color: white; font-size: 14px;
+  box-shadow: 0 0 20px rgba(196,18,58,0.4);
+  flex-shrink: 0;
+}
+.brand-text { line-height: 1.15; }
+.brand-title { font-size: 15px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.02em; }
+.brand-sub {
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em;
+  text-transform: uppercase; color: #7B92B5; margin-top: 2px;
+}
 
-/* Animation */
-@keyframes fadeUp {{
-  from {{ opacity: 0; transform: translateY(12px); }}
-  to {{ opacity: 1; transform: translateY(0); }}
-}}
+.sidebar-footer {
+  font-size: 11px; color: #7B92B5; padding: 12px 0 0;
+  border-top: 1px solid rgba(255,255,255,0.08); margin-top: 12px;
+}
+.footer-dot {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: #34D399; box-shadow: 0 0 8px #34D399; margin-right: 6px;
+}
 
-/* Mobile */
-@media (max-width: 960px) {{
-  .kpi-row {{ grid-template-columns: repeat(2, 1fr); }}
-  .content {{ padding: 0 20px 40px; }}
-  .page-header {{ padding: 20px 20px 6px; }}
-  .topbar {{ padding: 12px 16px; }}
-}}
-@media (max-width: 520px) {{
-  .kpi-row {{ grid-template-columns: 1fr; }}
-  .content {{ padding: 0 16px 40px; }}
-  .page-header {{ padding: 16px 16px 6px; }}
-  .topbar {{ padding: 10px 14px; }}
-  h1.page-title {{ font-size: 22px; }}
-  .kpi .value {{ font-size: 20px; }}
-  .data-table-wrapper {{ max-height: 400px; }}
-}}
-@media (prefers-reduced-motion: reduce) {{
-  *, *::before, *::after {{ animation: none !important; transition: none !important; }}
-}}
+@media (max-width: 1100px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 720px) {
+  .block-container { padding: 0.9rem 0.8rem 2rem !important; }
+  h1.page-title { font-size: 22px; }
+  .kpi-grid { gap: 10px; }
+  .kpi { padding: 14px 16px; }
+  .kpi-value { font-size: 18px; }
+  .kpi-label { font-size: 10px; }
+  .card { padding: 14px; border-radius: 12px; }
+  .z-table { font-size: 12px; }
+  .z-table th { padding: 9px 10px; font-size: 9.5px; }
+  .z-table td { padding: 9px 10px; }
+}
+@media (max-width: 420px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 </style>""", unsafe_allow_html=True)
 
 
@@ -350,14 +301,14 @@ def discover_gids():
             html = r.text
             for m in re.finditer(
                 r'<a[^>]+href=["\']([^"\']*gid=(\d+)[^"\']*)["\'][^>]*>(.*?)</a>',
-                html, re.I | re.S
+                html, re.I | re.S,
             ):
                 label = re.sub("<.*?>", "", m.group(3)).strip()
                 if label:
                     found[label] = m.group(2)
             for m in re.finditer(
                 r'(?:sheetName|name)\s*[:=]\s*["\']([^"\']+)["\'][\s\S]{0,180}?gid\s*[:=]\s*["\']?(\d+)',
-                html, re.I
+                html, re.I,
             ):
                 found.setdefault(m.group(1).strip(), m.group(2))
             if found:
@@ -420,6 +371,13 @@ tables = st.session_state.tables
 
 
 # ═══════════════ HELPERS ═══════════════
+def esc(v):
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return ""
+    s = str(v)
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
 def clean(v):
     return str(v).strip().lower() if v is not None else ""
 
@@ -447,32 +405,27 @@ def sum_col(df, col):
     return float(numeric(df[col]).sum())
 
 
-def html_escape(s):
-    return (str(s).replace("&", "&amp;").replace("<", "&lt;")
-            .replace(">", "&gt;").replace('"', "&quot;"))
+def to_float(v):
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return None
+    s = str(v).replace(",", "").replace("BHD", "").strip()
+    if s in ("", "-", "—", "nan"):
+        return None
+    try:
+        return float(s)
+    except Exception:
+        return None
 
 
 def detect_money_cols(df):
-    kws = ["amount", "total", "paid", "balance", "budget",
-           "subtotal", "vat", "due", "value", "capital"]
+    kws = ["amount", "total", "paid", "balance", "budget", "subtotal",
+           "vat", "due", "value", "capital", "variance"]
     return [c for c in df.columns if any(kw in clean(c) for kw in kws)]
 
 
-def find_header(df, required_keywords=None):
+def find_header(df):
     if df.empty:
         return df
-    if required_keywords:
-        for idx, row in df.iterrows():
-            vals = [clean(v) for v in row.tolist()]
-            val_set = set(vals)
-            hits = sum(1 for req in required_keywords
-                       if any(req in v for v in val_set))
-            if hits == len(required_keywords):
-                names = [str(v).strip() or f"Col{i+1}"
-                         for i, v in enumerate(row.tolist())]
-                data = df.iloc[idx + 1:].copy()
-                data.columns = names
-                return data.dropna(how="all").reset_index(drop=True)
     best_idx, best_score = 0, -1
     for idx in range(min(15, len(df))):
         row_vals = df.iloc[idx].tolist()
@@ -491,25 +444,22 @@ def find_header(df, required_keywords=None):
 
 
 # ═══════════════ HTML BUILDERS ═══════════════
-def kpi_html(label, value, hint=None, icon="", kind="", currency="BHD", delay=0):
+def kpi(label, value, hint=None, icon="", kind="", currency="BHD"):
     if isinstance(value, (int, float)):
         val_str = f'<span class="cur">{currency}</span>{float(value):,.2f}'
     else:
-        val_str = str(value)
+        val_str = esc(value)
     hint_cls = "profit" if kind == "profit" else "loss" if kind == "loss" else ""
-    hint_html = f'<div class="hint {hint_cls}">{hint}</div>' if hint else ""
-    return f'''
-    <div class="kpi {kind}" style="animation-delay:{delay}ms">
-        <div class="head">
-            <div class="label">{html_escape(label)}</div>
-            <div class="ic">{icon}</div>
-        </div>
-        <div class="value">{val_str}</div>
-        {hint_html}
-    </div>'''
+    hint_html = f'<div class="kpi-hint {hint_cls}">{hint}</div>' if hint else ""
+    return (
+        f'<div class="kpi {kind}">'
+        f'<div class="kpi-head"><div class="kpi-label">{esc(label)}</div>'
+        f'<div class="kpi-icon">{icon}</div></div>'
+        f'<div class="kpi-value">{val_str}</div>{hint_html}</div>'
+    )
 
 
-def pnl_kpi_html(label, value, reference=None, currency="BHD", delay=0):
+def pnl_kpi(label, value, reference=None, currency="BHD"):
     v = float(value)
     if v > 0:
         kind, arrow, sign = "profit", "▲", "+"
@@ -519,185 +469,241 @@ def pnl_kpi_html(label, value, reference=None, currency="BHD", delay=0):
         kind, arrow, sign = "", "—", ""
     pct = ""
     if reference and reference != 0:
-        pct_num = (v / abs(reference)) * 100
-        pct = f" ({pct_num:+.1f}%)"
+        pct = f" ({(v / abs(reference)) * 100:+.1f}%)"
     hint = f"{arrow} {sign}{currency} {abs(v):,.2f}{pct}"
-    return kpi_html(label, abs(v), hint=hint, icon=arrow,
-                    kind=kind, currency=currency, delay=delay)
+    return kpi(label, abs(v), hint=hint, icon=arrow, kind=kind, currency=currency)
 
 
-def table_html(df, money_cols=None, type_col=None, max_rows=50):
+def status_badge(val):
+    sv = str(val).lower().strip()
+    if sv in ("paid", "completed", "accepted", "cleared", "reimbursed", "under budget"):
+        return f'<span class="badge badge-success">{esc(val)}</span>'
+    if sv in ("pending", "in progress", "sent", "partially paid", "scheduled", "draft", "over budget"):
+        return f'<span class="badge badge-warn">{esc(val)}</span>'
+    if sv in ("overdue", "declined", "expired", "open"):
+        return f'<span class="badge badge-danger">{esc(val)}</span>'
+    return f'<span class="badge">{esc(val)}</span>'
+
+
+def build_table(df, type_col=None, status_col=None, max_rows=None):
     if df.empty:
-        return '<div class="empty">No data available</div>'
-    money_cols = money_cols or []
-    show_all = len(df) <= max_rows
-    display_df = df if show_all else df.head(max_rows)
+        return '<div class="empty-state">No data available</div>'
+    money_cols = set(detect_money_cols(df))
 
-    html = '<div class="data-table-wrapper"><table class="data-table"><thead><tr>'
+    if max_rows and len(df) > max_rows:
+        display = df.head(max_rows)
+        footer = f'<div class="info-card">Showing {max_rows} of {len(df)} rows — download CSV for full data</div>'
+    else:
+        display = df
+        footer = ""
+
+    parts = ['<div class="table-wrap"><table class="z-table"><thead><tr>']
     for col in df.columns:
-        cls = "right" if col in money_cols else ""
-        html += f'<th class="{cls}">{html_escape(col)}</th>'
-    html += '</tr></thead><tbody>'
+        cls = ' class="right"' if col in money_cols else ""
+        parts.append(f'<th{cls}>{esc(col)}</th>')
+    parts.append('</tr></thead><tbody>')
 
-    for _, row in display_df.iterrows():
-        row_class = ""
+    for _, row in display.iterrows():
+        row_cls = ""
         if type_col and type_col in df.columns:
-            tc = str(row[type_col]).lower()
-            if tc == "income":
-                row_class = "income-row"
-            elif tc == "expense":
-                row_class = "expense-row"
-        html += f'<tr class="{row_class}">'
+            tv = str(row[type_col]).lower()
+            if tv == "income":
+                row_cls = "row-income"
+            elif tv == "expense":
+                row_cls = "row-expense"
+        parts.append(f'<tr class="{row_cls}">')
+
         for col in df.columns:
             val = row[col]
-            cls = ""
             if col in money_cols:
-                cls = "right money"
-                try:
-                    num = float(str(val).replace(",", "").replace("BHD", "").strip())
-                    if num > 0:
-                        cls += " income"
-                    elif num < 0:
-                        cls += " expense"
-                    val = f"{num:,.2f}"
-                except (ValueError, TypeError):
-                    pass
-            html += f'<td class="{cls}">{html_escape(val)}</td>'
-        html += '</tr>'
-    html += '</tbody></table>'
-    if not show_all:
-        html += f'<div class="table-footer">Showing {len(display_df)} of {len(df)} rows</div>'
-    html += '</div>'
-    return html
+                num = to_float(val)
+                if num is None:
+                    parts.append(f'<td class="right money">{esc(val)}</td>')
+                else:
+                    cls = "right money"
+                    if type_col and type_col in df.columns:
+                        tv = str(row[type_col]).lower()
+                        if tv == "income":
+                            cls += " income"
+                        elif tv == "expense":
+                            cls += " expense"
+                    parts.append(f'<td class="{cls}">{num:,.2f}</td>')
+            elif status_col and col == status_col:
+                parts.append(f'<td>{status_badge(val)}</td>')
+            else:
+                parts.append(f'<td>{esc(val)}</td>')
+        parts.append('</tr>')
+    parts.append('</tbody></table></div>')
+    parts.append(footer)
+    return "".join(parts)
+
+
+def svg_chart(months, income, expenses):
+    if not months or len(months) < 2:
+        return '<div class="empty-state">Not enough data to render chart</div>'
+    w, h = 900, 280
+    pl, pr, pt, pb = 55, 20, 30, 45
+    pw, ph = w - pl - pr, h - pt - pb
+    all_vals = list(income) + list(expenses) + [1]
+    max_val = max(all_vals)
+    nice_max = max_val * 1.15
+    if nice_max == 0:
+        nice_max = 1
+
+    def y_of(v):
+        return pt + ph - (v / nice_max) * ph
+
+    n = len(months)
+    step = pw / max(n - 1, 1)
+    inc_pts = [(pl + i * step, y_of(v)) for i, v in enumerate(income)]
+    exp_pts = [(pl + i * step, y_of(v)) for i, v in enumerate(expenses)]
+
+    def smooth(pts):
+        if len(pts) < 2:
+            return ""
+        d = f"M {pts[0][0]:.1f},{pts[0][1]:.1f}"
+        for i in range(len(pts) - 1):
+            p0 = pts[i - 1] if i > 0 else pts[i]
+            p1 = pts[i]
+            p2 = pts[i + 1]
+            p3 = pts[i + 2] if i + 2 < len(pts) else pts[i + 1]
+            c1x = p1[0] + (p2[0] - p0[0]) / 6
+            c1y = p1[1] + (p2[1] - p0[1]) / 6
+            c2x = p2[0] - (p3[0] - p1[0]) / 6
+            c2y = p2[1] - (p3[1] - p1[1]) / 6
+            d += f" C {c1x:.1f},{c1y:.1f} {c2x:.1f},{c2y:.1f} {p2[0]:.1f},{p2[1]:.1f}"
+        return d
+
+    def area(pts):
+        if not pts:
+            return ""
+        return f"{smooth(pts)} L {pts[-1][0]:.1f},{pt+ph:.1f} L {pts[0][0]:.1f},{pt+ph:.1f} Z"
+
+    grid = []
+    for i in range(5):
+        y = pt + (ph / 4) * i
+        grid.append(f'<line x1="{pl}" y1="{y:.1f}" x2="{w-pr}" y2="{y:.1f}" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3"/>')
+        v = nice_max * (1 - i / 4)
+        grid.append(f'<text x="{pl-8}" y="{y+4:.1f}" text-anchor="end" font-size="10" fill="#94A3B8">{v:,.0f}</text>')
+
+    x_labels = []
+    for i, m in enumerate(months):
+        x = pl + i * step
+        label = str(m)
+        if len(label) > 10:
+            label = label[:10] + "…"
+        x_labels.append(f'<text x="{x:.1f}" y="{h-pb+22}" text-anchor="middle" font-size="10.5" fill="#64748B">{esc(label)}</text>')
+
+    return f'''<svg viewBox="0 0 {w} {h}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+        <defs>
+            <linearGradient id="ig" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#059669" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#059669" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="eg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#DC2626" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#DC2626" stop-opacity="0"/>
+            </linearGradient>
+        </defs>
+        {"".join(grid)}
+        <path d="{area(inc_pts)}" fill="url(#ig)"/>
+        <path d="{area(exp_pts)}" fill="url(#eg)"/>
+        <path d="{smooth(inc_pts)}" fill="none" stroke="#059669" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="{smooth(exp_pts)}" fill="none" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round"/>
+        {"".join(x_labels)}
+    </svg>'''
 
 
 def page_header(eyebrow, title, subtitle=None):
-    sub = f'<p class="sub">{subtitle}</p>' if subtitle else ""
-    st.markdown(f'''
-    <div class="page-header">
-        <div class="eyebrow">{eyebrow}</div>
-        <h1 class="page-title">{title}</h1>
-        {sub}
-    </div>''', unsafe_allow_html=True)
-
-
-def kpi_row(html_cards):
-    st.markdown(f'<div class="kpi-row">{"".join(html_cards)}</div>',
-                unsafe_allow_html=True)
-
-
-# ═══════════════ CHART ═══════════════
-def trend_chart(months, income, expenses):
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=months, y=income, name="Income",
-        mode="lines+markers",
-        line=dict(color=t["--success"], width=3, shape="spline"),
-        fill="tozeroy", fillcolor="rgba(52,211,153,0.12)",
-        marker=dict(size=6),
-    ))
-    fig.add_trace(go.Scatter(
-        x=months, y=expenses, name="Expenses",
-        mode="lines+markers",
-        line=dict(color=t["--danger"], width=3, shape="spline"),
-        fill="tozeroy", fillcolor="rgba(248,113,113,0.12)",
-        marker=dict(size=6),
-    ))
-    fig.update_layout(
-        plot_bgcolor="rgba(0,0,0,0)",
-        paper_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="DM Sans, sans-serif", color=t["--ink"], size=12),
-        xaxis=dict(gridcolor=t["--border"], linecolor=t["--border"], showgrid=False),
-        yaxis=dict(gridcolor=t["--border"], linecolor=t["--border"], showgrid=True),
-        legend=dict(orientation="h", y=1.08, x=1, xanchor="right", font=dict(size=12)),
-        margin=dict(l=40, r=20, t=30, b=40),
-        height=320, hovermode="x unified",
+    sub = f'<p class="page-subtitle">{esc(subtitle)}</p>' if subtitle else ""
+    st.markdown(
+        f'<div class="page-header"><div class="eyebrow">{esc(eyebrow)}</div>'
+        f'<h1 class="page-title">{esc(title)}</h1>{sub}</div>',
+        unsafe_allow_html=True,
     )
-    return fig
 
 
-# ═══════════════ TOP BAR ═══════════════
-st.markdown(f'''
-<div class="topbar">
-    <div class="brand">
-        <span class="brand-mark">◈</span>
-        <span>Zener Finance</span>
-    </div>
-    <div class="live-pill">
-        <span class="live-dot"></span>
-        Live · {datetime.now().strftime("%b %Y")}
-    </div>
-</div>
-''', unsafe_allow_html=True)
+# ═══════════════ SIDEBAR ═══════════════
+with st.sidebar:
+    st.markdown(
+        '<div class="sidebar-brand">'
+        '<div class="brand-mark">◈</div>'
+        '<div class="brand-text">'
+        '<div class="brand-title">Zener Finance</div>'
+        '<div class="brand-sub">Partner Admin</div>'
+        '</div></div>',
+        unsafe_allow_html=True,
+    )
 
-# Nav + action buttons row
-nav_cols = st.columns([8, 1, 1])
-with nav_cols[0]:
     PAGES = ["Overview"] + list(tables.keys())
-    page = st.radio("Nav", PAGES, horizontal=True, label_visibility="collapsed")
+    NAV_LABELS = [f"{TAB_ICONS.get(p, '·')}  {p}" for p in PAGES]
+    choice = st.radio("Navigation", NAV_LABELS, label_visibility="collapsed")
+    page = PAGES[NAV_LABELS.index(choice)]
 
-with nav_cols[1]:
-    theme_icon = "◐" if theme == "dark" else "◑"
-    if st.button(theme_icon, key="theme_btn", help="Toggle light/dark theme"):
-        st.session_state.theme = "light" if theme == "dark" else "dark"
-        st.rerun()
+    st.markdown('<div style="height:12px;"></div>', unsafe_allow_html=True)
 
-with nav_cols[2]:
-    if st.button("↻", key="refresh_btn", help="Refresh data"):
+    if st.button("↻  Refresh live data", use_container_width=True):
         discover_gids.clear()
         fetch_sheet.clear()
         st.session_state.tables = load_all()
         st.session_state.refreshed = datetime.now().strftime("%d %b %Y · %H:%M")
         st.rerun()
 
+    st.markdown(
+        f'<div class="sidebar-footer">'
+        f'<div><span class="footer-dot"></span>{len(tables)} tabs connected</div>'
+        f'<div style="margin-top:4px;">Updated {st.session_state.refreshed}</div>'
+        f'<div style="margin-top:6px; color:#5A6E8E;">BHD · Bahrain Dinar</div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
 
 # ═══════════════ PAGE: OVERVIEW ═══════════════
 if page == "Overview":
-    tx_df = tables.get("Transactions", pd.DataFrame())
-    ledger_df = tables.get("Partner Ledger", pd.DataFrame())
-    bank_df = tables.get("Company Bank Account", pd.DataFrame())
-    inv_df = tables.get("Invoices", pd.DataFrame())
-    pur_df = tables.get("Purchases", pd.DataFrame())
+    tx = tables.get("Transactions", pd.DataFrame())
+    ledger = tables.get("Partner Ledger", pd.DataFrame())
+    bank = tables.get("Company Bank Account", pd.DataFrame())
+    inv = tables.get("Invoices", pd.DataFrame())
+    pur = tables.get("Purchases", pd.DataFrame())
 
+    tcol = find_col(tx, ["type"])
+    acol = find_col(tx, ["amount"])
     income = expenses = profit = 0.0
-    tx_type_col = find_col(tx_df, ["type"])
-    tx_amount_col = find_col(tx_df, ["amount"])
-    if not tx_df.empty and tx_type_col and tx_amount_col:
-        types = tx_df[tx_type_col].astype(str).str.lower()
-        amounts = numeric(tx_df[tx_amount_col])
-        income = float(amounts[types.eq("income")].sum())
-        expenses = float(amounts[types.eq("expense")].sum())
+    if not tx.empty and tcol and acol:
+        tt = tx[tcol].astype(str).str.lower()
+        aa = numeric(tx[acol])
+        income = float(aa[tt.eq("income")].sum())
+        expenses = float(aa[tt.eq("expense")].sum())
         profit = income - expenses
 
-    bank_balance = 0.0
-    if not bank_df.empty:
-        rb = find_col(bank_df, ["running", "balance"])
+    bank_bal = 0.0
+    if not bank.empty:
+        rb = find_col(bank, ["running", "balance"])
         if rb:
-            vals = numeric(bank_df[rb])
+            vals = numeric(bank[rb])
             vals = vals[vals != 0]
             if len(vals) > 0:
-                bank_balance = float(vals.iloc[-1])
-        if bank_balance == 0.0:
-            tc = find_col(bank_df, ["type"])
-            ac = find_col(bank_df, ["amount"])
-            if tc and ac:
-                tt = bank_df[tc].astype(str).str.lower()
-                aa = numeric(bank_df[ac])
-                bank_balance = float(
-                    aa[tt.eq("payment in")].sum() - aa[tt.eq("payment out")].sum()
-                )
+                bank_bal = float(vals.iloc[-1])
+        if bank_bal == 0.0:
+            bt = find_col(bank, ["type"])
+            ba = find_col(bank, ["amount"])
+            if bt and ba:
+                tt = bank[bt].astype(str).str.lower()
+                aa = numeric(bank[ba])
+                bank_bal = float(aa[tt.eq("payment in")].sum() - aa[tt.eq("payment out")].sum())
 
-    recv = sum_col(inv_df, find_col(inv_df, ["balance"]))
-    payab = sum_col(pur_df, find_col(pur_df, ["balance"]))
+    recv = sum_col(inv, find_col(inv, ["balance"]))
+    payab = sum_col(pur, find_col(pur, ["balance"]))
 
-    partner_capital = 0.0
-    if not ledger_df.empty:
-        lt = find_col(ledger_df, ["type"])
-        la = find_col(ledger_df, ["amount"])
+    capital = 0.0
+    if not ledger.empty:
+        lt = find_col(ledger, ["type"])
+        la = find_col(ledger, ["amount"])
         if lt and la:
-            tt = ledger_df[lt].astype(str).str.lower()
-            aa = numeric(ledger_df[la])
-            partner_capital = float(aa[tt.eq("capital contribution")].sum())
+            tt = ledger[lt].astype(str).str.lower()
+            aa = numeric(ledger[la])
+            capital = float(aa[tt.eq("capital contribution")].sum())
 
     page_header(
         f"Group Finance · {datetime.now().strftime('%B %Y')}",
@@ -705,105 +711,95 @@ if page == "Overview":
         "Business performance, cash movement and partner position at a glance.",
     )
 
-    st.markdown('<div class="content">', unsafe_allow_html=True)
+    tiles = [
+        kpi("Total Income", income, f"{len(tx)} entries", "✦", "", "BHD"),
+        kpi("Total Expenses", expenses, "all entries", "−", "loss", "BHD"),
+        pnl_kpi("Net Profit", profit, income, "BHD"),
+        kpi("Bank Balance", bank_bal, "current cash", "▣", "accent", "BHD"),
+        kpi("Receivables", recv, "from invoices", "←", "", "BHD"),
+        kpi("Payables", payab, "to suppliers", "→", "", "BHD"),
+        kpi("Partner Capital", capital, "total invested", "⚖", "accent", "BHD"),
+        kpi("Transactions", len(tx), "all entries", "⇄", "", ""),
+    ]
+    st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
-    kpi_row([
-        kpi_html("Total Income", income, hint=f"{len(tx_df)} transactions",
-                 icon="✦", kind="primary", delay=0),
-        kpi_html("Total Expenses", expenses, hint="all entries",
-                 icon="−", kind="loss", delay=60),
-        pnl_kpi_html("Net Profit", profit, reference=income, delay=120),
-        kpi_html("Bank Balance", bank_balance, hint="current cash",
-                 icon="▣", kind="", delay=180),
-    ])
-
-    kpi_row([
-        kpi_html("Receivables", recv, hint="from invoices", icon="←", delay=0),
-        kpi_html("Payables", payab, hint="to suppliers", icon="→", delay=60),
-        kpi_html("Partner Capital", partner_capital, hint="total invested",
-                 icon="⚖", delay=120),
-        kpi_html("Transactions", len(tx_df), hint="all entries",
-                 icon="⇄", delay=180, currency=""),
-    ])
-
-    # Trend chart
-    if not tx_df.empty and tx_type_col and tx_amount_col:
-        st.markdown('<div class="card"><h3>Income vs Expenses by Month</h3>'
-                    '<div class="sub">Monthly contributions</div></div>',
-                    unsafe_allow_html=True)
-        chart = tx_df.copy()
-        chart["_amount"] = numeric(chart[tx_amount_col])
-        chart["_type"] = chart[tx_type_col].astype(str).str.lower()
+    # Chart
+    if not tx.empty and tcol and acol:
+        chart = tx.copy()
+        chart["_a"] = numeric(chart[acol])
+        chart["_t"] = chart[tcol].astype(str).str.lower()
         mcol = find_col(chart, ["month", "period", "date"])
         if mcol:
-            chart["_month"] = chart[mcol].astype(str)
-            inc_m = (chart[chart["_type"].eq("income")]
-                     .groupby("_month")["_amount"].sum())
-            exp_m = (chart[chart["_type"].eq("expense")]
-                     .groupby("_month")["_amount"].sum())
+            chart["_m"] = chart[mcol].astype(str)
+            inc_m = chart[chart["_t"].eq("income")].groupby("_m")["_a"].sum()
+            exp_m = chart[chart["_t"].eq("expense")].groupby("_m")["_a"].sum()
             months = sorted(set(inc_m.index) | set(exp_m.index))
-            if months:
-                fig = trend_chart(
+            if len(months) >= 2:
+                svg = svg_chart(
                     months,
                     [float(inc_m.get(m, 0)) for m in months],
                     [float(exp_m.get(m, 0)) for m in months],
                 )
-                st.plotly_chart(fig, use_container_width=True,
-                                config={"displayModeBar": False})
+                legend = (
+                    '<div class="chart-legend">'
+                    '<span class="legend-item"><span class="legend-dot" style="background:#059669"></span>Income</span>'
+                    '<span class="legend-item"><span class="legend-dot" style="background:#DC2626"></span>Expenses</span>'
+                    '</div>'
+                )
+                st.markdown(
+                    f'<div class="card"><h3 class="card-title">Income vs Expenses</h3>'
+                    f'<p class="card-sub">Monthly breakdown</p>{svg}{legend}</div>',
+                    unsafe_allow_html=True,
+                )
 
     # Partner positions
-    if not ledger_df.empty:
-        st.markdown('<div class="card"><h3>Partner Positions</h3>'
-                    '<div class="sub">Equal 1/3 split · capital and equity</div></div>',
-                    unsafe_allow_html=True)
-        pcol = find_col(ledger_df, ["partner"])
-        tcol = find_col(ledger_df, ["type"])
-        acol = find_col(ledger_df, ["amount"])
-        if pcol and tcol and acol:
-            partners = sorted(set(ledger_df[pcol].dropna().astype(str)) - {""})
+    if not ledger.empty:
+        pcol = find_col(ledger, ["partner"])
+        lt = find_col(ledger, ["type"])
+        la = find_col(ledger, ["amount"])
+        if pcol and lt and la:
+            partners = sorted(set(ledger[pcol].dropna().astype(str)) - {""})
             rows = []
             for p in partners:
-                mask = ledger_df[pcol].astype(str).eq(p)
-                tt = ledger_df[tcol].astype(str).str.lower()
-                aa = numeric(ledger_df[acol])
+                mask = ledger[pcol].astype(str).eq(p)
+                tt = ledger[lt].astype(str).str.lower()
+                aa = numeric(ledger[la])
                 cap = float(aa[mask & tt.eq("capital contribution")].sum())
                 reimb = float(aa[mask & tt.eq("reimbursement payout")].sum())
                 draws = float(aa[mask & tt.eq("profit draw")].sum())
                 share = profit / 3 if profit else 0.0
-                equity = cap + share - draws
                 rows.append({
                     "Partner": p, "Capital": cap, "Reimbursed": reimb,
-                    "Draws": draws, "Profit Share": share, "Equity": equity,
+                    "Draws": draws, "Profit Share": share,
+                    "Equity": cap + share - draws,
                 })
             if rows:
                 pdf = pd.DataFrame(rows)
-                money_cols = ["Capital", "Reimbursed", "Draws",
-                              "Profit Share", "Equity"]
-                st.markdown(table_html(pdf, money_cols=money_cols),
-                            unsafe_allow_html=True)
+                tbl = build_table(pdf)
+                st.markdown(
+                    f'<div class="card"><h3 class="card-title">Partner Positions</h3>'
+                    f'<p class="card-sub">Equal 1/3 split · capital and equity</p>{tbl}</div>',
+                    unsafe_allow_html=True,
+                )
 
     # Recent transactions
-    if not tx_df.empty:
-        st.markdown('<div class="card"><h3>Recent Transactions</h3>'
-                    '<div class="sub">Latest 8 entries</div></div>',
-                    unsafe_allow_html=True)
-        recent = tx_df.tail(8).iloc[::-1]
+    if not tx.empty:
+        recent = tx.tail(8).iloc[::-1]
         st.markdown(
-            table_html(recent,
-                       money_cols=detect_money_cols(recent),
-                       type_col=find_col(recent, ["type"]),
-                       max_rows=8),
+            f'<div class="card"><h3 class="card-title">Recent Transactions</h3>'
+            f'<p class="card-sub">Latest 8 entries</p></div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            build_table(recent, type_col=tcol, max_rows=8),
             unsafe_allow_html=True,
         )
 
     if all(df.empty for df in tables.values()):
         st.markdown(
-            '<div class="info-card">No data loaded. Check the published sheet '
-            'URL and tab visibility.</div>',
+            '<div class="info-card">No data loaded. Check the published sheet URL and sharing settings.</div>',
             unsafe_allow_html=True,
         )
-
-    st.markdown('</div>', unsafe_allow_html=True)
 
 
 # ═══════════════ PAGE: INDIVIDUAL TABS ═══════════════
@@ -812,154 +808,133 @@ else:
     icon = TAB_ICONS.get(page, "◈")
 
     if not df.empty:
-        first_row = " ".join([clean(v) for v in df.iloc[0].tolist()[:6]])
-        header_kw = ["date", "type", "category", "amount", "description",
-                     "invoice", "partner", "supplier", "quote", "client",
-                     "total", "status", "id", "reference"]
-        if not any(k in first_row for k in header_kw):
-            detected = find_header(
-                df, ["date"] if "date" in first_row else ["amount"]
-            )
+        first = " ".join([clean(v) for v in df.iloc[0].tolist()[:6]])
+        kws = ["date", "type", "category", "amount", "description",
+               "invoice", "partner", "supplier", "quote", "client",
+               "total", "status", "reference"]
+        if not any(k in first for k in kws):
+            detected = find_header(df)
             if not detected.empty and len(detected.columns) > 1:
                 df = detected
 
     subtitles = {
         "Dashboard": "Raw Dashboard tab from your Google Sheet.",
-        "Transactions": "Every income and expense entry, color-coded by type.",
-        "Partner Ledger": "Capital contributions, reimbursements and profit draws.",
-        "Budget Setup": "Monthly category budgets and partner configuration.",
+        "Transactions": "Every income and expense entry.",
+        "Partner Ledger": "Capital contributions, reimbursements and draws.",
+        "Budget Setup": "Monthly category budgets and configuration.",
         "Recording & Tracking": "Operations activity log.",
         "Quotations": "Client quotations and sales pipeline.",
         "Invoices": "Client invoices, collections and receivables.",
         "Purchases": "Purchase orders and supplier payables.",
         "Supplier Payments": "Disbursements to suppliers.",
-        "Company Bank Account": "Bank inflows, outflows and running cash balance.",
+        "Company Bank Account": "Bank inflows, outflows and running balance.",
     }
+    page_header(f"{icon} {page}", page,
+                f"{subtitles.get(page, '')} · {len(df):,} rows")
 
-    page_header(
-        f"{icon} {page}",
-        page,
-        f"{subtitles.get(page, '')} · {len(df):,} rows",
-    )
-
-    st.markdown('<div class="content">', unsafe_allow_html=True)
-
-    # Smart KPI cards per tab
+    # Per-tab KPI tiles
     if page == "Transactions" and not df.empty:
-        tc = find_col(df, ["type"])
-        ac = find_col(df, ["amount"])
-        if tc and ac:
-            tt = df[tc].astype(str).str.lower()
-            aa = numeric(df[ac])
+        tcol = find_col(df, ["type"])
+        acol = find_col(df, ["amount"])
+        if tcol and acol:
+            tt = df[tcol].astype(str).str.lower()
+            aa = numeric(df[acol])
             inc = float(aa[tt.eq("income")].sum())
             exp = float(aa[tt.eq("expense")].sum())
-            net = inc - exp
-            kpi_row([
-                kpi_html("Income", inc, kind="primary", icon="✦", delay=0),
-                kpi_html("Expenses", exp, kind="loss", icon="−", delay=60),
-                pnl_kpi_html("Net", net, reference=inc, delay=120),
-                kpi_html("Entries", len(df), icon="⇄", delay=180, currency=""),
-            ])
+            tiles = [
+                kpi("Income", inc, "", "✦", "", "BHD"),
+                kpi("Expenses", exp, "", "−", "loss", "BHD"),
+                pnl_kpi("Net", inc - exp, inc, "BHD"),
+                kpi("Entries", len(df), "", "⇄", "", ""),
+            ]
+            st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
     elif page == "Partner Ledger" and not df.empty:
-        tc = find_col(df, ["type"])
-        ac = find_col(df, ["amount"])
-        if tc and ac:
-            tt = df[tc].astype(str).str.lower()
-            aa = numeric(df[ac])
-            cap = float(aa[tt.eq("capital contribution")].sum())
-            reimb = float(aa[tt.eq("reimbursement payout")].sum())
-            draws = float(aa[tt.eq("profit draw")].sum())
-            kpi_row([
-                kpi_html("Capital", cap, icon="⚖", kind="primary", delay=0),
-                kpi_html("Reimbursed", reimb, icon="←", delay=60),
-                kpi_html("Draws", draws, kind="loss", icon="→", delay=120),
-                kpi_html("Entries", len(df), icon="⇄", delay=180, currency=""),
-            ])
+        tcol = find_col(df, ["type"])
+        acol = find_col(df, ["amount"])
+        if tcol and acol:
+            tt = df[tcol].astype(str).str.lower()
+            aa = numeric(df[acol])
+            tiles = [
+                kpi("Capital", float(aa[tt.eq("capital contribution")].sum()), "", "⚖", "accent", "BHD"),
+                kpi("Reimbursed", float(aa[tt.eq("reimbursement payout")].sum()), "", "←", "", "BHD"),
+                kpi("Draws", float(aa[tt.eq("profit draw")].sum()), "", "→", "loss", "BHD"),
+                kpi("Entries", len(df), "", "⇄", "", ""),
+            ]
+            st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
     elif page == "Invoices" and not df.empty:
         tot = find_col(df, ["total"])
         paid = find_col(df, ["paid"])
         bal = find_col(df, ["balance", "due"])
-        kpi_row([
-            kpi_html("Total Invoiced", sum_col(df, tot),
-                     icon="▧", kind="primary", delay=0),
-            kpi_html("Collected", sum_col(df, paid),
-                     kind="profit", icon="✓", delay=60),
-            kpi_html("Outstanding", sum_col(df, bal),
-                     kind="loss" if sum_col(df, bal) > 0 else "",
-                     icon="!", delay=120),
-            kpi_html("Invoices", len(df), icon="▧", delay=180, currency=""),
-        ])
+        ob = sum_col(df, bal)
+        tiles = [
+            kpi("Total Invoiced", sum_col(df, tot), "", "▧", "", "BHD"),
+            kpi("Collected", sum_col(df, paid), "", "✓", "profit", "BHD"),
+            kpi("Outstanding", ob, "", "!", "loss" if ob > 0 else "", "BHD"),
+            kpi("Invoices", len(df), "", "▧", "", ""),
+        ]
+        st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
     elif page == "Purchases" and not df.empty:
         tot = find_col(df, ["total"])
         paid = find_col(df, ["paid"])
         bal = find_col(df, ["balance", "due"])
-        kpi_row([
-            kpi_html("Total Purchases", sum_col(df, tot),
-                     icon="▨", kind="primary", delay=0),
-            kpi_html("Paid", sum_col(df, paid),
-                     kind="profit", icon="✓", delay=60),
-            kpi_html("Pending", sum_col(df, bal),
-                     kind="loss" if sum_col(df, bal) > 0 else "",
-                     icon="!", delay=120),
-            kpi_html("Orders", len(df), icon="▨", delay=180, currency=""),
-        ])
+        pend = sum_col(df, bal)
+        tiles = [
+            kpi("Total Purchases", sum_col(df, tot), "", "▨", "", "BHD"),
+            kpi("Paid", sum_col(df, paid), "", "✓", "profit", "BHD"),
+            kpi("Pending", pend, "", "!", "loss" if pend > 0 else "", "BHD"),
+            kpi("Orders", len(df), "", "▨", "", ""),
+        ]
+        st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
     elif page == "Company Bank Account" and not df.empty:
-        tc = find_col(df, ["type"])
-        ac = find_col(df, ["amount"])
-        if tc and ac:
-            tt = df[tc].astype(str).str.lower()
-            aa = numeric(df[ac])
+        tcol = find_col(df, ["type"])
+        acol = find_col(df, ["amount"])
+        if tcol and acol:
+            tt = df[tcol].astype(str).str.lower()
+            aa = numeric(df[acol])
             dep = float(aa[tt.eq("payment in")].sum())
             wd = float(aa[tt.eq("payment out")].sum())
-            net = dep - wd
-            kpi_row([
-                kpi_html("Deposits", dep, kind="profit",
-                         icon="↓", delay=0),
-                kpi_html("Withdrawals", wd, kind="loss",
-                         icon="↑", delay=60),
-                pnl_kpi_html("Net Flow", net, reference=dep, delay=120),
-                kpi_html("Transactions", len(df), icon="▣",
-                         delay=180, currency=""),
-            ])
+            tiles = [
+                kpi("Deposits", dep, "", "↓", "profit", "BHD"),
+                kpi("Withdrawals", wd, "", "↑", "loss", "BHD"),
+                pnl_kpi("Net Flow", dep - wd, dep, "BHD"),
+                kpi("Transactions", len(df), "", "▣", "", ""),
+            ]
+            st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
     elif page == "Quotations" and not df.empty:
         tot = find_col(df, ["total"])
         stat = find_col(df, ["status"])
-        accepted = pending = 0.0
+        acc = pend = 0.0
         if stat and tot:
             sc = df[stat].astype(str).str.lower()
-            accepted = float(numeric(df.loc[sc.eq("accepted"), tot]).sum())
-            pending = float(numeric(df.loc[sc.isin(["sent", "draft"]), tot]).sum())
-        kpi_row([
-            kpi_html("Total Quoted", sum_col(df, tot),
-                     kind="primary", icon="✉", delay=0),
-            kpi_html("Accepted", accepted, kind="profit",
-                     icon="✓", delay=60),
-            kpi_html("Pending", pending, icon="◷", delay=120),
-            kpi_html("Quotes", len(df), icon="✉", delay=180, currency=""),
-        ])
+            acc = float(numeric(df.loc[sc.eq("accepted"), tot]).sum())
+            pend = float(numeric(df.loc[sc.isin(["sent", "draft"]), tot]).sum())
+        tiles = [
+            kpi("Total Quoted", sum_col(df, tot), "", "✉", "", "BHD"),
+            kpi("Accepted", acc, "", "✓", "profit", "BHD"),
+            kpi("Pending", pend, "", "◷", "", "BHD"),
+            kpi("Quotes", len(df), "", "✉", "", ""),
+        ]
+        st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
     elif page == "Supplier Payments" and not df.empty:
-        ac = find_col(df, ["amount"])
+        acol = find_col(df, ["amount"])
         stat = find_col(df, ["status"])
         comp = pend = 0.0
-        if stat and ac:
+        if stat and acol:
             sc = df[stat].astype(str).str.lower()
-            comp = float(numeric(df.loc[sc.eq("completed"), ac]).sum())
-            pend = float(numeric(df.loc[sc.isin(["pending", "scheduled"]), ac]).sum())
-        kpi_row([
-            kpi_html("Total Paid", sum_col(df, ac),
-                     kind="primary", icon="▷", delay=0),
-            kpi_html("Completed", comp, kind="profit",
-                     icon="✓", delay=60),
-            kpi_html("Pending", pend,
-                     kind="loss" if pend > 0 else "",
-                     icon="◷", delay=120),
-        ])
+            comp = float(numeric(df.loc[sc.eq("completed"), acol]).sum())
+            pend = float(numeric(df.loc[sc.isin(["pending", "scheduled"]), acol]).sum())
+        tiles = [
+            kpi("Total Paid", sum_col(df, acol), "", "▷", "", "BHD"),
+            kpi("Completed", comp, "", "✓", "profit", "BHD"),
+            kpi("Pending", pend, "", "◷", "loss" if pend > 0 else "", "BHD"),
+        ]
+        st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
     elif page == "Recording & Tracking" and not df.empty:
         stat = find_col(df, ["status"])
@@ -968,55 +943,44 @@ else:
             sc = df[stat].astype(str).str.lower()
             comp = int(sc.eq("completed").sum())
             opn = int(sc.isin(["open", "in progress"]).sum())
-        kpi_row([
-            kpi_html("Records", len(df), icon="✎", kind="primary",
-                     delay=0, currency=""),
-            kpi_html("Completed", comp, icon="✓", kind="profit",
-                     delay=60, currency=""),
-            kpi_html("Open / In Progress", opn,
-                     kind="loss" if opn > 0 else "",
-                     icon="◷", delay=120, currency=""),
-        ])
+        tiles = [
+            kpi("Records", len(df), "", "✎", "", ""),
+            kpi("Completed", comp, "", "✓", "profit", ""),
+            kpi("Open", opn, "", "◷", "loss" if opn > 0 else "", ""),
+        ]
+        st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
     elif page == "Budget Setup" and not df.empty:
         bud = find_col(df, ["monthly budget", "budget"])
-        cat = find_col(df, ["category"])
         if bud:
             total_bud = sum_col(df, bud)
+            cat = find_col(df, ["category"])
             n_cats = 0
             if cat:
                 cats = df[cat].dropna()
                 cats = cats[~cats.astype(str).str.lower().isin(
                     ["total", "total monthly budget", ""])]
                 n_cats = len(cats)
-            kpi_row([
-                kpi_html("Total Monthly Budget", total_bud,
-                         kind="primary", icon="▤", delay=0),
-                kpi_html("Categories", n_cats, icon="▤",
-                         delay=60, currency=""),
-            ])
+            tiles = [
+                kpi("Total Monthly Budget", total_bud, "", "▤", "accent", "BHD"),
+                kpi("Categories", n_cats, "", "▤", "", ""),
+            ]
+            st.markdown(f'<div class="kpi-grid">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
     elif page == "Dashboard" and not df.empty:
         st.markdown(
-            '<div class="info-card">Raw Dashboard tab — every row from your '
-            'summary sheet.</div>',
+            '<div class="info-card">Raw Dashboard tab — every row from your summary sheet.</div>',
             unsafe_allow_html=True,
         )
 
     # Table
     if df.empty:
-        st.markdown('<div class="empty">No data in this tab.</div>',
-                    unsafe_allow_html=True)
+        st.markdown('<div class="empty-state">No data in this tab.</div>', unsafe_allow_html=True)
     else:
-        money_cols = detect_money_cols(df)
-        type_col = find_col(df, ["type"]) if page == "Transactions" else None
-        st.markdown(
-            table_html(df, money_cols=money_cols, type_col=type_col,
-                       max_rows=50),
-            unsafe_allow_html=True,
-        )
+        tcol = find_col(df, ["type"]) if page == "Transactions" else None
+        scol = find_col(df, ["status"]) if page != "Transactions" else None
+        st.markdown(build_table(df, type_col=tcol, status_col=scol), unsafe_allow_html=True)
 
-        # Download button
         csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
         st.download_button(
             f"⬇ Download {page} as CSV",
@@ -1026,17 +990,3 @@ else:
             use_container_width=True,
             key=f"dl_{page}",
         )
-
-    st.markdown('</div>', unsafe_allow_html=True)
-
-
-# ═══════════════ FOOTER ═══════════════
-st.markdown(f'''
-<div style="padding:24px 28px; text-align:center; font-size:11px;
-            color:{t['--muted']}; border-top:1px solid {t['--border']};
-            margin-top:20px;">
-    <strong style="color:{t['--ink']};">ZENER FINANCE</strong> ·
-    {len(tables)} tabs connected ·
-    BHD · Refreshes every 5 min
-</div>
-''', unsafe_allow_html=True)
