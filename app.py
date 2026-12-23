@@ -1,6 +1,6 @@
 """Zener Finance — elegant light dashboard.
-Sidebar visible by default (260px), no top chrome, polished tables,
-SVG charts, no external libraries beyond streamlit/pandas/requests.
+Sidebar expanded by default (260px), button-based nav, no radio CSS tricks.
+No plotly, no external libraries beyond streamlit/pandas/requests.
 """
 import re
 from datetime import datetime
@@ -54,11 +54,10 @@ st.markdown("""<style>
 
 /* === HIDE STREAMLIT TOP CHROME === */
 [data-testid="stHeader"],
-header[data-testid="stHeader"],
-.stApp > header {
-  display: none !important;
-  height: 0 !important;
-  visibility: hidden !important;
+header[data-testid="stHeader"] {
+  background: transparent !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
 }
 [data-testid="stDecoration"] { display: none !important; }
 [data-testid="stStatusWidget"] { display: none !important; }
@@ -74,13 +73,16 @@ html, body, [class*="css"] {
   margin-top: 0 !important;
 }
 
-/* === SIDEBAR — 260px, elegant, expanded by default === */
+/* === SIDEBAR — force visible, 260px === */
+section[data-testid="stSidebar"],
 [data-testid="stSidebar"] {
   background: linear-gradient(180deg, #0A1628 0%, #0B1F3A 45%, #16304F 100%) !important;
   border-right: 1px solid rgba(255,255,255,0.08) !important;
   width: 260px !important;
   min-width: 260px !important;
   max-width: 260px !important;
+  visibility: visible !important;
+  opacity: 1 !important;
 }
 [data-testid="stSidebar"] > div:first-child {
   width: 100% !important;
@@ -91,71 +93,62 @@ html, body, [class*="css"] {
   padding: 0 !important;
 }
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-  padding: 0 !important;
-  gap: 0 !important;
+  padding: 0 10px !important;
+  gap: 2px !important;
 }
 [data-testid="stSidebar"] * { color: #E6EDF7 !important; }
 [data-testid="stSidebar"] hr { border-color: rgba(255,255,255,0.08) !important; }
 
-/* Nav items */
-[data-testid="stSidebar"] [role="radiogroup"] {
-  padding: 0 10px !important;
-  gap: 2px !important;
-  display: flex; flex-direction: column;
-  margin-top: 4px;
-}
-[data-testid="stSidebar"] [role="radiogroup"] > label {
-  padding: 10px 14px;
-  border-radius: 9px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
+/* Nav buttons (all sidebar buttons default) */
+[data-testid="stSidebar"] .stButton button {
+  background: transparent !important;
+  border: 1px solid transparent !important;
   color: #A8BCD4 !important;
-  transition: all 0.18s cubic-bezier(0.2,0.8,0.2,1);
-  border: 1px solid transparent;
-  min-height: 40px;
-  display: flex; align-items: center;
-  margin: 0;
-  position: relative;
+  text-align: left !important;
+  justify-content: flex-start !important;
+  padding: 10px 14px !important;
+  border-radius: 9px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  min-height: 40px !important;
+  width: 100% !important;
+  transition: all 0.18s cubic-bezier(0.2,0.8,0.2,1) !important;
+  box-shadow: none !important;
+  margin: 0 !important;
 }
-[data-testid="stSidebar"] [role="radiogroup"] input[type="radio"] { display: none !important; }
-[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child { display: none !important; }
-[data-testid="stSidebar"] [role="radiogroup"] > label:hover {
-  background: rgba(255,255,255,0.06);
+[data-testid="stSidebar"] .stButton button:hover {
+  background: rgba(255,255,255,0.06) !important;
   color: #FFFFFF !important;
-  transform: translateX(2px);
+  border-color: transparent !important;
+  transform: translateX(2px) !important;
 }
-[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) {
-  background: linear-gradient(100deg, rgba(196,18,58,0.28), rgba(255,255,255,0.05));
-  border-color: rgba(196,18,58,0.55);
-  color: #FFFFFF !important;
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--accent-bright), 0 2px 8px rgba(196,18,58,0.18);
+[data-testid="stSidebar"] .stButton button:focus {
+  box-shadow: none !important;
+  outline: none !important;
 }
 
-/* Refresh button */
-[data-testid="stSidebar"] .stButton {
-  padding: 0 10px !important;
-  margin-top: 6px;
-}
-.stButton > button {
-  border-radius: 9px !important;
-  background: rgba(255,255,255,0.06) !important;
-  border: 1px solid rgba(255,255,255,0.12) !important;
-  color: #E6EDF7 !important;
-  font-weight: 500;
-  font-size: 12.5px;
-  padding: 9px 14px !important;
-  transition: all 0.2s ease;
-  width: 100% !important;
-  min-height: 40px !important;
-}
-[data-testid="stSidebar"] .stButton > button:hover {
-  background: var(--accent) !important;
-  border-color: var(--accent) !important;
+/* Active nav button (primary kind) */
+[data-testid="stSidebar"] .stButton button[kind="primary"],
+[data-testid="stSidebar"] button[data-testid="baseButton-primary"] {
+  background: linear-gradient(100deg, rgba(196,18,58,0.28), rgba(255,255,255,0.05)) !important;
+  border: 1px solid rgba(196,18,58,0.55) !important;
   color: #FFFFFF !important;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(196,18,58,0.35);
+  font-weight: 600 !important;
+  box-shadow: inset 3px 0 0 var(--accent-bright), 0 2px 8px rgba(196,18,58,0.18) !important;
+}
+[data-testid="stSidebar"] .stButton button[kind="primary"]:hover,
+[data-testid="stSidebar"] button[data-testid="baseButton-primary"]:hover {
+  background: linear-gradient(100deg, rgba(196,18,58,0.38), rgba(255,255,255,0.08)) !important;
+  color: #FFFFFF !important;
+}
+
+/* Force button text left-align inside */
+[data-testid="stSidebar"] .stButton button > div,
+[data-testid="stSidebar"] .stButton button p {
+  justify-content: flex-start !important;
+  text-align: left !important;
+  width: 100% !important;
+  margin: 0 !important;
 }
 
 /* === SIDEBAR BRAND === */
@@ -186,12 +179,12 @@ html, body, [class*="css"] {
 .nav-label {
   font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em;
   text-transform: uppercase; color: #5A6E8E;
-  padding: 12px 18px 4px;
+  padding: 12px 8px 4px;
 }
 
 .sidebar-footer {
   font-size: 11px; color: #7B92B5;
-  padding: 14px 18px 16px;
+  padding: 14px 8px 16px;
   border-top: 1px solid rgba(255,255,255,0.08);
   margin-top: 12px;
   line-height: 1.7;
@@ -202,29 +195,9 @@ html, body, [class*="css"] {
   margin-right: 6px; vertical-align: middle;
 }
 
-/* === COLLAPSE BUTTON (for when user collapses) === */
-[data-testid="collapsedControl"],
-[data-testid="stSidebarCollapsedControl"] {
-  position: fixed !important;
-  top: 14px !important;
-  left: 14px !important;
-  z-index: 100 !important;
-}
-[data-testid="collapsedControl"] button,
-[data-testid="stSidebarCollapsedControl"] button {
-  background: white !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 10px !important;
-  box-shadow: 0 2px 8px rgba(15,23,42,0.1) !important;
-  padding: 8px !important;
-  width: 38px !important;
-  height: 38px !important;
-  color: var(--navy) !important;
-}
-[data-testid="collapsedControl"] button:hover,
-[data-testid="stSidebarCollapsedControl"] button:hover {
-  background: var(--navy) !important;
-  color: white !important;
+/* Refresh button special — separate key, still styled as secondary */
+[data-testid="stSidebar"] .stButton button[kind="secondary"] {
+  margin-top: 6px !important;
 }
 
 /* === PAGE HEADER === */
@@ -397,7 +370,6 @@ h1.page-title {
   font-size: 12.5px; color: var(--text-2);
 }
 
-/* === CHART LEGEND === */
 .chart-legend {
   display: flex; gap: 18px; margin-top: 10px;
   font-size: 12px; color: var(--muted);
@@ -516,6 +488,9 @@ if "tables" not in st.session_state:
     with st.spinner("Connecting to published Google Sheets…"):
         st.session_state.tables = load_all()
         st.session_state.refreshed = datetime.now().strftime("%d %b %Y · %H:%M")
+
+if "active_page" not in st.session_state:
+    st.session_state.active_page = "Overview"
 
 tables = st.session_state.tables
 
@@ -769,7 +744,20 @@ def page_header(eyebrow, title, subtitle=None):
     )
 
 
+def nav_to(page_name):
+    st.session_state.active_page = page_name
+
+
+def do_refresh():
+    discover_gids.clear()
+    fetch_sheet.clear()
+    st.session_state.tables = load_all()
+    st.session_state.refreshed = datetime.now().strftime("%d %b %Y · %H:%M")
+
+
 # ═══════════════ SIDEBAR ═══════════════
+PAGES = ["Overview"] + list(tables.keys())
+
 with st.sidebar:
     st.markdown(
         f'<div class="sidebar-brand">'
@@ -783,17 +771,27 @@ with st.sidebar:
 
     st.markdown('<div class="nav-label">Workspace</div>', unsafe_allow_html=True)
 
-    PAGES = ["Overview"] + list(tables.keys())
-    NAV_LABELS = [f"{TAB_ICONS.get(p, '·')}  {p}" for p in PAGES]
-    choice = st.radio("Navigation", NAV_LABELS, label_visibility="collapsed")
-    page = PAGES[NAV_LABELS.index(choice)]
+    for p in PAGES:
+        icon = TAB_ICONS.get(p, "·")
+        is_active = st.session_state.active_page == p
+        st.button(
+            f"{icon}  {p}",
+            key=f"nav_{p}",
+            type="primary" if is_active else "secondary",
+            on_click=nav_to,
+            args=(p,),
+            use_container_width=True,
+        )
 
-    if st.button("↻  Refresh live data"):
-        discover_gids.clear()
-        fetch_sheet.clear()
-        st.session_state.tables = load_all()
-        st.session_state.refreshed = datetime.now().strftime("%d %b %Y · %H:%M")
-        st.rerun()
+    st.markdown('<div style="height:6px;"></div>', unsafe_allow_html=True)
+
+    st.button(
+        "↻  Refresh live data",
+        key="refresh_btn",
+        type="secondary",
+        on_click=do_refresh,
+        use_container_width=True,
+    )
 
     st.markdown(
         f'<div class="sidebar-footer">'
@@ -803,6 +801,8 @@ with st.sidebar:
         f'</div>',
         unsafe_allow_html=True,
     )
+
+page = st.session_state.active_page
 
 
 # ═══════════════ OVERVIEW ═══════════════
