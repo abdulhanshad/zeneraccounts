@@ -1,6 +1,6 @@
 """Zener Finance — elegant light dashboard.
-Sidebar hidden by default (240px when open), no top chrome, polished tables.
-No plotly, no external libraries beyond streamlit/pandas/requests.
+Sidebar visible by default (260px), no top chrome, polished tables,
+SVG charts, no external libraries beyond streamlit/pandas/requests.
 """
 import re
 from datetime import datetime
@@ -15,7 +15,7 @@ st.set_page_config(
     page_title="Zener Finance",
     page_icon="◈",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 COMPANY_NAME = "Zener"
@@ -62,8 +62,6 @@ header[data-testid="stHeader"],
 }
 [data-testid="stDecoration"] { display: none !important; }
 [data-testid="stStatusWidget"] { display: none !important; }
-[data-testid="stAppViewContainer"] > section > div { top: 0 !important; }
-.main { padding-top: 0 !important; }
 
 html, body, [class*="css"] {
   font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -72,74 +70,139 @@ html, body, [class*="css"] {
 
 .block-container {
   padding: 1.25rem 2rem 3rem !important;
-  max-width: 1400px !important;
+  max-width: 1500px !important;
   margin-top: 0 !important;
 }
 
-/* === SIDEBAR — narrow, no top space === */
+/* === SIDEBAR — 260px, elegant, expanded by default === */
 [data-testid="stSidebar"] {
-  background: linear-gradient(180deg, #0B1F3A 0%, #16304F 65%, #0A1628 100%) !important;
-  border-right: 1px solid rgba(255,255,255,0.06) !important;
-  width: 240px !important;
-  min-width: 240px !important;
-  max-width: 240px !important;
+  background: linear-gradient(180deg, #0A1628 0%, #0B1F3A 45%, #16304F 100%) !important;
+  border-right: 1px solid rgba(255,255,255,0.08) !important;
+  width: 260px !important;
+  min-width: 260px !important;
+  max-width: 260px !important;
 }
 [data-testid="stSidebar"] > div:first-child {
-  width: 240px !important;
+  width: 100% !important;
   padding-top: 0 !important;
 }
 [data-testid="stSidebarContent"],
 [data-testid="stSidebarUserContent"] {
-  padding-top: 0 !important;
+  padding: 0 !important;
 }
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-  padding-top: 0 !important;
-  gap: 0.25rem !important;
-}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
-  padding-top: 0 !important;
-  margin-top: 0 !important;
-}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
-  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
 }
 [data-testid="stSidebar"] * { color: #E6EDF7 !important; }
 [data-testid="stSidebar"] hr { border-color: rgba(255,255,255,0.08) !important; }
 
+/* Nav items */
 [data-testid="stSidebar"] [role="radiogroup"] {
-  gap: 2px; display: flex; flex-direction: column; margin-top: 4px;
+  padding: 0 10px !important;
+  gap: 2px !important;
+  display: flex; flex-direction: column;
+  margin-top: 4px;
 }
 [data-testid="stSidebar"] [role="radiogroup"] > label {
-  padding: 8px 12px; border-radius: 8px; cursor: pointer;
-  font-size: 12.5px; font-weight: 500; color: #A8BCD4 !important;
-  transition: all 0.15s ease; border: 1px solid transparent;
-  min-height: 34px; display: flex; align-items: center; margin: 0;
+  padding: 10px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: #A8BCD4 !important;
+  transition: all 0.18s cubic-bezier(0.2,0.8,0.2,1);
+  border: 1px solid transparent;
+  min-height: 40px;
+  display: flex; align-items: center;
+  margin: 0;
+  position: relative;
 }
 [data-testid="stSidebar"] [role="radiogroup"] input[type="radio"] { display: none !important; }
 [data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child { display: none !important; }
 [data-testid="stSidebar"] [role="radiogroup"] > label:hover {
-  background: rgba(255,255,255,0.06); color: #FFFFFF !important;
+  background: rgba(255,255,255,0.06);
+  color: #FFFFFF !important;
+  transform: translateX(2px);
 }
 [data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) {
-  background: linear-gradient(100deg, rgba(196,18,58,0.28), rgba(255,255,255,0.04));
-  border-color: rgba(196,18,58,0.5); color: #FFFFFF !important;
-  font-weight: 600; box-shadow: inset 2px 0 0 var(--accent-bright);
+  background: linear-gradient(100deg, rgba(196,18,58,0.28), rgba(255,255,255,0.05));
+  border-color: rgba(196,18,58,0.55);
+  color: #FFFFFF !important;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent-bright), 0 2px 8px rgba(196,18,58,0.18);
 }
 
+/* Refresh button */
+[data-testid="stSidebar"] .stButton {
+  padding: 0 10px !important;
+  margin-top: 6px;
+}
 .stButton > button {
-  border-radius: 8px !important; background: rgba(255,255,255,0.06) !important;
+  border-radius: 9px !important;
+  background: rgba(255,255,255,0.06) !important;
   border: 1px solid rgba(255,255,255,0.12) !important;
-  color: #E6EDF7 !important; font-weight: 500; font-size: 12.5px;
-  padding: 7px 12px !important; transition: all 0.18s ease;
-  min-height: 34px !important;
+  color: #E6EDF7 !important;
+  font-weight: 500;
+  font-size: 12.5px;
+  padding: 9px 14px !important;
+  transition: all 0.2s ease;
+  width: 100% !important;
+  min-height: 40px !important;
 }
 [data-testid="stSidebar"] .stButton > button:hover {
   background: var(--accent) !important;
   border-color: var(--accent) !important;
   color: #FFFFFF !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(196,18,58,0.35);
 }
 
-/* === COLLAPSE BUTTON (hamburger) === */
+/* === SIDEBAR BRAND === */
+.sidebar-brand {
+  display: flex; align-items: center; gap: 12px;
+  padding: 20px 18px 18px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  margin-bottom: 4px;
+}
+.brand-mark {
+  width: 40px; height: 40px; border-radius: 11px;
+  background: linear-gradient(135deg, #E11D48 0%, #C4123A 50%, #0B1F3A 100%);
+  display: grid; place-items: center;
+  font-weight: 800; color: white; font-size: 16px;
+  box-shadow: 0 4px 14px rgba(196,18,58,0.45), inset 0 1px 0 rgba(255,255,255,0.2);
+  flex-shrink: 0;
+}
+.brand-text { line-height: 1.2; }
+.brand-title {
+  font-size: 15px; font-weight: 700; color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+.brand-sub {
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #7B92B5; margin-top: 3px;
+}
+
+.nav-label {
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #5A6E8E;
+  padding: 12px 18px 4px;
+}
+
+.sidebar-footer {
+  font-size: 11px; color: #7B92B5;
+  padding: 14px 18px 16px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  margin-top: 12px;
+  line-height: 1.7;
+}
+.footer-dot {
+  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: #34D399; box-shadow: 0 0 6px #34D399;
+  margin-right: 6px; vertical-align: middle;
+}
+
+/* === COLLAPSE BUTTON (for when user collapses) === */
 [data-testid="collapsedControl"],
 [data-testid="stSidebarCollapsedControl"] {
   position: fixed !important;
@@ -165,10 +228,7 @@ html, body, [class*="css"] {
 }
 
 /* === PAGE HEADER === */
-.page-header {
-  margin-bottom: 18px;
-  padding-left: 48px;
-}
+.page-header { margin-bottom: 18px; }
 .eyebrow {
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--accent-bright);
@@ -265,25 +325,16 @@ h1.page-title {
   overflow-y: auto;
   margin-bottom: 14px;
 }
-.z-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
+.z-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .z-table thead th {
   background: linear-gradient(180deg, #FAFBFD, #F1F5F9);
   padding: 14px 18px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
   color: #64748B;
   border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  white-space: nowrap;
-  text-align: left;
+  position: sticky; top: 0; z-index: 2;
+  white-space: nowrap; text-align: left;
   font-family: 'DM Sans', sans-serif;
 }
 .z-table thead th.right { text-align: right; }
@@ -313,10 +364,8 @@ h1.page-title {
   font-family: 'Manrope', sans-serif;
   font-feature-settings: "tnum";
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  font-size: 13.5px;
-  letter-spacing: -0.01em;
-  color: var(--navy);
+  font-weight: 700; font-size: 13.5px;
+  letter-spacing: -0.01em; color: var(--navy);
 }
 .z-table td.money.income { color: var(--success); }
 .z-table td.money.expense { color: var(--danger); }
@@ -329,8 +378,7 @@ h1.page-title {
   display: inline-block; padding: 3px 10px; border-radius: 999px;
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
   background: var(--surface-2); color: var(--muted);
-  border: 1px solid var(--border);
-  white-space: nowrap;
+  border: 1px solid var(--border); white-space: nowrap;
 }
 .badge-success { background: var(--success-bg); color: var(--success); border-color: transparent; }
 .badge-danger { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
@@ -357,40 +405,6 @@ h1.page-title {
 .legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
-/* === SIDEBAR BRAND === */
-.sidebar-brand {
-  display: flex; align-items: center; gap: 10px;
-  padding: 14px 12px 14px 12px;
-  margin: 0 -12px;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
-  margin-bottom: 10px;
-}
-.brand-mark {
-  width: 32px; height: 32px; border-radius: 8px;
-  background: linear-gradient(135deg, #E11D48, #0B1F3A);
-  display: grid; place-items: center;
-  font-weight: 800; color: white; font-size: 13px;
-  box-shadow: 0 0 16px rgba(196,18,58,0.35);
-  flex-shrink: 0;
-}
-.brand-text { line-height: 1.15; }
-.brand-title { font-size: 14px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.02em; }
-.brand-sub {
-  font-size: 9px; font-weight: 700; letter-spacing: 0.12em;
-  text-transform: uppercase; color: #7B92B5; margin-top: 2px;
-}
-
-.sidebar-footer {
-  font-size: 10.5px; color: #7B92B5; padding: 10px 2px 4px;
-  border-top: 1px solid rgba(255,255,255,0.08); margin-top: 10px;
-  line-height: 1.6;
-}
-.footer-dot {
-  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
-  background: #34D399; box-shadow: 0 0 6px #34D399; margin-right: 6px;
-  vertical-align: middle;
-}
-
 /* === RESPONSIVE === */
 @media (max-width: 1100px) {
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
@@ -399,7 +413,7 @@ h1.page-title {
 @media (max-width: 720px) {
   .block-container { padding: 0.75rem 0.75rem 2rem !important; }
   h1.page-title { font-size: 20px; }
-  .page-header { padding-left: 44px; margin-bottom: 14px; }
+  .page-header { margin-bottom: 14px; }
   .kpi-grid { gap: 8px; margin-bottom: 16px; }
   .kpi { padding: 12px 14px; }
   .kpi-value { font-size: 17px; }
@@ -767,14 +781,14 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
+    st.markdown('<div class="nav-label">Workspace</div>', unsafe_allow_html=True)
+
     PAGES = ["Overview"] + list(tables.keys())
     NAV_LABELS = [f"{TAB_ICONS.get(p, '·')}  {p}" for p in PAGES]
     choice = st.radio("Navigation", NAV_LABELS, label_visibility="collapsed")
     page = PAGES[NAV_LABELS.index(choice)]
 
-    st.markdown('<div style="height:8px;"></div>', unsafe_allow_html=True)
-
-    if st.button("↻  Refresh live data", use_container_width=True):
+    if st.button("↻  Refresh live data"):
         discover_gids.clear()
         fetch_sheet.clear()
         st.session_state.tables = load_all()
